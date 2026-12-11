@@ -1,0 +1,3 @@
+- insert:
+    - id: nexview
+      name: '@nexview/mcp'

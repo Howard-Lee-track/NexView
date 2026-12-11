@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_more_tools">Mais</string>
+    <string name="session_privacy_data">O Android Keystore criptografa a identidade do dispositivo e as senhas de acesso salvas. O histórico de conexões fica neste dispositivo e não entra no backup. A área de transferência é limpa ao encerrar a sessão. Em segundo plano, use a notificação de conexão para voltar à sessão ou desconectar.</string>
+</resources>

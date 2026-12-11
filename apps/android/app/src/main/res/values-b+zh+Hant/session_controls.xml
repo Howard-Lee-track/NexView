@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_more_tools">更多</string>
+    <string name="session_privacy_data">裝置身分和儲存的存取密碼使用 Android Keystore 加密。連線紀錄只留在本機，且不會納入備份。遠端控制結束時會清除剪貼簿內容。切換到背景後，可透過連線通知返回或中斷連線。</string>
+    <string name="session_bitrate_limit">位元率上限</string>
+    <string name="session_bitrate_auto">自動</string>
+    <string name="session_bitrate_hint">連線不穩時仍會自動降低位元率，恢復後可回升。</string>
+    <string name="session_bitrate_unavailable">被控端尚不支援調整位元率。</string>
+</resources>

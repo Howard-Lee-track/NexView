@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_more_tools">עוד</string>
+    <string name="session_privacy_data">זהות המכשיר וסיסמאות הגישה שנשמרו מוצפנות באמצעות Android Keystore. היסטוריית החיבורים נשמרת במכשיר בלבד ואינה נכללת בגיבויים. תוכן לוח ההעתקה נמחק בסיום ההפעלה. אפשר לחזור להפעלה ברקע או לנתק אותה דרך הודעת החיבור.</string>
+</resources>

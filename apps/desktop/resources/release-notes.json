@@ -1,0 +1,17 @@
+{
+  "zh-CN": [
+    "1.0.5 更新桌面与平板界面，分别显示和复制设备 ID 与指纹。",
+    "信任开关即时同步。手工配对的设备首次完成身份验证后，保存公钥供旧版识别。",
+    "若从 1.0.2 及更早版本升级，建议先运行迁移清理脚本以继承或清理旧服务与配置。"
+  ],
+  "zh-Hant": [
+    "1.0.5 更新桌面與平板介面，分別顯示和複製裝置 ID 與指紋。",
+    "信任開關即時同步。手動配對的裝置首次完成身分驗證後，儲存公鑰供舊版辨識。",
+    "若從 1.0.2 及更早版本升級，建議先執行遷移清理腳本以繼承或清理舊服務與設定。"
+  ],
+  "en-US": [
+    "Version 1.0.5 refreshes the desktop and tablet interfaces and lets you view and copy device IDs and fingerprints separately.",
+    "The trust switch syncs immediately. After a manually paired device verifies its identity, NexView saves its public key for older versions.",
+    "When upgrading from 1.0.2 or earlier, run the migration cleanup script first to preserve or clean legacy service and profile data."
+  ]
+}

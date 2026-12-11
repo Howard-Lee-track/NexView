@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_more_tools">更多</string>
+    <string name="session_privacy_data">设备身份和保存的访问密码使用 Android Keystore 加密。连接记录保存在本机，不纳入设备备份。远控结束时会清除剪贴板内容。切到后台后可以从连接通知返回或断开会话。</string>
+    <string name="session_bitrate_limit">码率上限</string>
+    <string name="session_bitrate_auto">自动</string>
+    <string name="session_bitrate_hint">弱网时仍会自动降码率，恢复后可回升。</string>
+    <string name="session_bitrate_unavailable">被控端暂不支持调整码率。</string>
+</resources>

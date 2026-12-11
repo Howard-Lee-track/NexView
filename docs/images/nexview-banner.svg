@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="112" viewBox="0 0 480 112" role="img" aria-labelledby="title description">
+  <title id="title">NexView</title>
+  <desc id="description">NexView icon on the left with a two-tone NexView wordmark on the right.</desc>
+  <rect width="480" height="112" fill="#ffffff"/>
+  <rect x="24" y="16" width="80" height="80" rx="18" fill="#183668"/>
+  <path d="M44 74V38h10l18 23V38h12v36H74L56 51v23H44z" fill="#4587DB"/>
+  <text x="128" y="71" font-family="Segoe UI, Arial, sans-serif" font-size="52" font-weight="700" letter-spacing="0.5">
+    <tspan fill="#4587DB">Nex</tspan><tspan fill="#183668">View</tspan>
+  </text>
+</svg>

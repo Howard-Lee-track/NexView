@@ -1,0 +1,5 @@
+1 24 "nexview_updater.manifest"
+IDI_ICON1 ICON "nexview.ico"
+#define NEXVIEW_FILE_DESCRIPTION "NexView Updater"
+#define NEXVIEW_ORIGINAL_FILENAME "NexViewUpdater.exe"
+#include "version_info.rcinc"

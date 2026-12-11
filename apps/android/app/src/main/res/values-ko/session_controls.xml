@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_more_tools">더 보기</string>
+    <string name="session_privacy_data">기기 ID와 저장된 접근 비밀번호는 Android Keystore로 암호화됩니다. 연결 기록은 기기에만 보관되며 백업에 포함되지 않습니다. 세션이 끝나면 클립보드가 지워집니다. 앱이 백그라운드에 있을 때 연결 알림에서 세션으로 돌아가거나 연결을 끊을 수 있습니다.</string>
+</resources>

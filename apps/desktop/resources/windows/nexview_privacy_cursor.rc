@@ -1,0 +1,3 @@
+#define NEXVIEW_FILE_DESCRIPTION "NexView Privacy Cursor"
+#define NEXVIEW_ORIGINAL_FILENAME "NexViewPrivacyCursor.exe"
+#include "version_info.rcinc"

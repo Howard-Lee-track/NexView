@@ -1,0 +1,89 @@
+export global Appearance {
+    in-out property <bool> daylight: false;
+    out property <color> canvas: daylight ? #eaf4f7 : #0b0f1e;
+    out property <color> rail: daylight ? #e1eef6 : #0f1529;
+    out property <color> titlebar: daylight ? #d9edf3 : #0d1224;
+    out property <color> surface: daylight ? #f8fdff : #151c34;
+    out property <color> panel: daylight ? #edf6fb : #11172b;
+    out property <color> field: daylight ? #e6f2f7 : #0d1326;
+    out property <color> card: daylight ? #f2f9fc : #12192e;
+    out property <color> subtle-card: daylight ? #e9f5fa : #131c35;
+    out property <color> button: daylight ? #edf6fb : #18213b;
+    out property <color> control: daylight ? #e6f2f8 : #1a2340;
+    out property <color> control-hover: daylight ? #d7edf5 : #222e52;
+    out property <color> control-pressed: daylight ? #c8e6f0 : #2a3964;
+    out property <color> button-hover: daylight ? #dceff6 : #202c4d;
+    out property <color> button-pressed: daylight ? #cce7f2 : #28375e;
+    out property <color> field-focus: daylight ? #f9fdff : #111a33;
+    out property <color> selected: daylight ? #d5f3ed : #13353a;
+    out property <color> selected-hover: daylight ? #c7eee6 : #184248;
+    out property <color> selected-pressed: daylight ? #b7e7dc : #1d4f56;
+    out property <color> hover: daylight ? #dceef6 : #1e2847;
+    out property <color> pressed: daylight ? #cce6f1 : #263459;
+    out property <color> edge: daylight ? #c3dce9 : #24304d;
+    out property <color> hover-edge: daylight ? #79aabc : #3b5282;
+    out property <color> separator: daylight ? #ccdfeb : #1e2942;
+    out property <color> button-edge: daylight ? #bbd7e6 : #2b3a5e;
+    out property <color> button-hover-edge: daylight ? #80aebf : #3e5585;
+    out property <color> disabled-edge: daylight ? #d4e3eb : #1c2640;
+    out property <color> text: daylight ? #152e3c : #f1f5f9;
+    out property <color> secondary-text: daylight ? #243e50 : #e2e8f0;
+    out property <color> supporting-text: daylight ? #334e61 : #cbd5e1;
+    out property <color> muted: daylight ? #4b6678 : #94a3b8;
+    out property <color> subtle: daylight ? #557181 : #64748b;
+    out property <color> accent-fill: daylight ? #81dbc9 : #5eead4;
+    out property <color> accent-fill-hover: daylight ? #94e5d4 : #7cf1df;
+    out property <color> accent-fill-pressed: daylight ? #6bcfbd : #3dd8c1;
+    out property <color> accent-outline: daylight ? #92c7bf : #23585d;
+    out property <color> error: daylight ? #ac253c : #f87171;
+    out property <color> error-bg: daylight ? #fbe9ed : #2e161e;
+    out property <color> success-bg: daylight ? #e2f5ee : #112b2d;
+    out property <color> tooltip: daylight ? #344e62 : #24324a;
+    out property <color> sidebar-hover: daylight ? #d3eaf5 : #1a2542;
+    out property <color> sidebar-selected: daylight ? #d8efe9 : #1a2440;
+    out property <color> header-strip: daylight ? #dbeef1 : #131833;
+    out property <color> entry-strip: daylight ? #edf8fc : #131b32;
+    out property <color> highlight-chip: daylight ? #d4edf6 : #1e2c4d;
+    out property <color> raised-selection: daylight ? #d2edf4 : #202c49;
+    out property <color> preview-pane: daylight ? #e0eff6 : #132036;
+    out property <color> row-hover: daylight ? #cbe8f650 : #15223850;
+    out property <color> row-selected: daylight ? #c8eee47a : #15223835;
+    out property <color> row-focus: daylight ? #b9e4f380 : #14233b66;
+    out property <color> accent-ink: daylight ? #08655e : #5eead4;
+}
+
+// Flat surfaces share solid outlines in software and GPU renderers.
+// Interaction states use their actual colors, including focus and validation.
+export global UiSurface {
+    out property <color> edge: Appearance.edge;
+    out property <color> hover: Appearance.hover-edge;
+    out property <color> focus: Appearance.accent-ink;
+    out property <color> error: Appearance.error;
+    out property <color> separator: Appearance.separator;
+}
+
+export component FlatSurface inherits Rectangle {
+    in property <color> outline-color: UiSurface.edge;
+    in property <bool> outline-enabled: true;
+    in property <bool> outline-focused: false;
+    border-width: !root.outline-enabled ? 0px : root.outline-focused ? 2px : 1px;
+    border-color: root.outline-color;
+    border-top-left-radius: root.border-radius;
+    border-top-right-radius: root.border-radius;
+    border-bottom-left-radius: root.border-radius;
+    border-bottom-right-radius: root.border-radius;
+
+    @children
+}
+
+export component SurfaceSeparator inherits Rectangle {
+    in property <bool> vertical: false;
+    in property <color> outline-color: UiSurface.separator;
+    height: 1px;
+
+    Rectangle {
+        width: root.vertical ? 1px : root.width;
+        height: root.vertical ? root.height : 1px;
+        background: root.outline-color;
+    }
+}

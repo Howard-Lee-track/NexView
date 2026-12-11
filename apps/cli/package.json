@@ -1,0 +1,19 @@
+{
+  "name": "@nexview/cli",
+  "version": "0.2.0",
+  "private": true,
+  "description": "NexView remote desktop controller for the terminal",
+  "license": "GPL-3.0-only",
+  "author": "NexView",
+  "repository": {
+    "type": "git",
+    "url": "git+https://localhost/nexview.git",
+    "directory": "apps/cli"
+  },
+  "homepage": "https://localhost/nexview#readme",
+  "bugs": { "url": "https://localhost/nexview/issues" },
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "pack:npm": "node scripts/pack-npm.cjs"
+  }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_more_tools">Plus</string>
+    <string name="session_privacy_data">Android Keystore chiffre les données d’identité et les mots de passe enregistrés. L’historique reste sur cet appareil et est exclu des sauvegardes. Le presse-papiers est effacé en fin de session. Utilisez la notification de connexion pour reprendre ou interrompre une session en arrière-plan.</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_more_tools">More</string>
+    <string name="session_privacy_data">Device identity and saved access passwords are encrypted using Android Keystore. Connection history stays on this device and is excluded from backups. Clipboard content clears when the session ends. A running session can continue through the connection notification while the app is in the background.</string>
+    <string name="session_bitrate_limit">Bitrate cap</string>
+    <string name="session_bitrate_auto">Auto</string>
+    <string name="session_bitrate_hint">Caps bitrate. The stream can still reduce bitrate on a weak connection.</string>
+    <string name="session_bitrate_unavailable">Bitrate control requires support on the host.</string>
+</resources>

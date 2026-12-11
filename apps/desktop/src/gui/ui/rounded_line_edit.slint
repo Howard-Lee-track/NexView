@@ -1,0 +1,57 @@
+import { Appearance, FlatSurface, UiSurface } from "ui_surface.slint";
+import { UiRadius } from "ui_radius.slint";
+import { ControlStyle } from "common.slint";
+
+// Dark precision workbench input built on TextInput so light/dark OS themes
+// never bleed a bright Fluent LineEdit box onto the dark canvas.
+export component RoundedLineEdit inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder-text;
+    in property <InputType> input-type: InputType.text;
+    in property <bool> enabled: true;
+    in property <length> font-size: 14px;
+    in property <color> normal-outline-color: UiSurface.edge;
+    in property <float> tint-opacity: 1;
+    in property <brush> surrounding-background: Appearance.surface;
+    callback accepted();
+    callback edited();
+    height: 32px;
+    border-radius: UiRadius.control;
+    background: transparent;
+    clip: true;
+    forward-focus: editor;
+
+    FlatSurface {
+        width: parent.width; height: parent.height;
+        border-radius: root.border-radius;
+        background: !root.enabled ? ControlStyle.disabled
+            : editor.has-focus ? ControlStyle.input-focused : ControlStyle.input-surface;
+        outline-color: editor.has-focus ? UiSurface.focus : root.normal-outline-color;
+        outline-focused: editor.has-focus;
+        animate background, outline-color { duration: 120ms; }
+        clip: true;
+
+        if root.text == "" && root.placeholder-text != "": Text {
+            x: 10px; width: parent.width - 20px; height: parent.height;
+            text: root.placeholder-text;
+            font-size: root.font-size;
+            color: ControlStyle.input-placeholder;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        editor := TextInput {
+            x: 10px; width: parent.width - 20px; height: parent.height;
+            text <=> root.text;
+            input-type: root.input-type;
+            enabled: root.enabled;
+            font-size: root.font-size;
+            color: root.enabled ? Appearance.text : Appearance.subtle;
+            selection-background-color: Appearance.accent-ink;
+            selection-foreground-color: #07131d;
+            vertical-alignment: center;
+            accepted => { root.accepted(); }
+            edited => { root.edited(); }
+        }
+    }
+}

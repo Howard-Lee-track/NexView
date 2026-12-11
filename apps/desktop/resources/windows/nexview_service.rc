@@ -1,0 +1,4 @@
+#define NEXVIEW_FILE_DESCRIPTION "NexView Service"
+#define NEXVIEW_ORIGINAL_FILENAME "NexViewService.exe"
+
+#include "version_info.rcinc"

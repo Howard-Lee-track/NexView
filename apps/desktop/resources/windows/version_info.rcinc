@@ -1,0 +1,54 @@
+#include <winver.h>
+
+#ifndef NEXVIEW_VERSION_STRING
+#define NEXVIEW_VERSION_STRING "0.0.0"
+#endif
+
+#ifndef NEXVIEW_VERSION_NUMERIC
+#define NEXVIEW_VERSION_NUMERIC 0,0,0,0
+#endif
+
+#ifndef NEXVIEW_FILE_DESCRIPTION
+#define NEXVIEW_FILE_DESCRIPTION "NexView"
+#endif
+
+#ifndef NEXVIEW_ORIGINAL_FILENAME
+#define NEXVIEW_ORIGINAL_FILENAME "NexView.exe"
+#endif
+
+#ifndef NEXVIEW_FILE_TYPE
+#define NEXVIEW_FILE_TYPE VFT_APP
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION NEXVIEW_VERSION_NUMERIC
+ PRODUCTVERSION NEXVIEW_VERSION_NUMERIC
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+#ifdef NEXVIEW_DEBUG
+ FILEFLAGS VS_FF_DEBUG
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE NEXVIEW_FILE_TYPE
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "NexView\0"
+            VALUE "FileDescription", NEXVIEW_FILE_DESCRIPTION "\0"
+            VALUE "FileVersion", NEXVIEW_VERSION_STRING "\0"
+            VALUE "InternalName", NEXVIEW_ORIGINAL_FILENAME "\0"
+            VALUE "LegalCopyright", "Copyright (C) NexView\0"
+            VALUE "OriginalFilename", NEXVIEW_ORIGINAL_FILENAME "\0"
+            VALUE "ProductName", "NexView\0"
+            VALUE "ProductVersion", NEXVIEW_VERSION_STRING "\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

@@ -1,0 +1,15 @@
+// Session helper icon and manifest resources.
+IDI_ICON1 ICON "nexview.ico"
+
+#define CREATEPROCESS_MANIFEST_RESOURCE_ID 1
+#define RT_MANIFEST 24
+
+// The service supplies either the user's token (desktop observer) or a SYSTEM
+// token (secure capture/input). Requiring elevation here prevents the observer
+// from starting with CreateProcessAsUserW in installed release builds (740).
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "nexview_session_helper.manifest"
+
+#define NEXVIEW_FILE_DESCRIPTION "NexView Session Helper"
+#define NEXVIEW_ORIGINAL_FILENAME "NexViewSessionHelper.exe"
+
+#include "version_info.rcinc"

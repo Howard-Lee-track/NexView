@@ -1,0 +1,3 @@
+- insert:
+    - id: nexview-sidebar
+      name: '@nexview/dsh-nexview-sidebar'

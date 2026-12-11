@@ -1,0 +1,7 @@
+IDI_NEXVIEW_LOGO ICON "nexview.ico"
+
+#define NEXVIEW_FILE_DESCRIPTION "NexView Privacy Window"
+#define NEXVIEW_ORIGINAL_FILENAME "NexViewPrivacyWindow.dll"
+#define NEXVIEW_FILE_TYPE VFT_DLL
+
+#include "version_info.rcinc"

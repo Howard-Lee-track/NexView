@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_more_tools">Más</string>
+    <string name="session_privacy_data">Android Keystore cifra la identidad del dispositivo y las contraseñas de acceso guardadas. El historial de conexiones se conserva en este dispositivo y se excluye de las copias de seguridad. El portapapeles se borra al terminar la sesión. En segundo plano, usa la notificación de conexión para volver a la sesión o desconectarte.</string>
+</resources>

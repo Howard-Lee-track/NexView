@@ -1,0 +1,5 @@
+#define NEXVIEW_FILE_DESCRIPTION "NexView Windows Graphics Capture Plugin"
+#define NEXVIEW_ORIGINAL_FILENAME "wgc_plugin.dll"
+#define NEXVIEW_FILE_TYPE VFT_DLL
+
+#include "version_info.rcinc"
