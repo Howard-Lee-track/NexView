@@ -57,10 +57,16 @@ void PreferUnscopedLocalAddresses(NiceAgent* agent) {
   GList* interfaces = nice_interfaces_get_local_ips(FALSE);
   std::vector<NiceAddress> addresses;
   size_t link_local_count = 0;
+  size_t benchmark_count = 0;
   for (GList* item = interfaces; item; item = item->next) {
     NiceAddress address{};
     if (!nice_address_set_from_string(&address, static_cast<const char*>(item->data))) continue;
-    if (nice_address_ip_version(&address) == 6 && nice_address_is_linklocal(&address)) {
+    // TUN proxies commonly assign 198.18.0.0/15 to a synthetic adapter.
+    // Fall back to the default gatherer if this is the only usable network.
+    const std::string_view ip(static_cast<const char*>(item->data));
+    if (ip.substr(0, 7) == "198.18." || ip.substr(0, 7) == "198.19.") {
+      ++benchmark_count;
+    } else if (nice_address_ip_version(&address) == 6 && nice_address_is_linklocal(&address)) {
       ++link_local_count;
     } else {
       addresses.push_back(address);
@@ -68,10 +74,10 @@ void PreferUnscopedLocalAddresses(NiceAgent* agent) {
   }
   g_list_free_full(interfaces, g_free);
   // Preserve the existing gather behavior on link-local-only networks.
-  if (!link_local_count || addresses.empty()) return;
+  if ((!link_local_count && !benchmark_count) || addresses.empty()) return;
   for (auto& address : addresses) nice_agent_add_local_address(agent, &address);
-  LOG_INFO("ICE local address policy: excluded {} IPv6 link-local addresses; retained {} addresses",
-           link_local_count, addresses.size());
+  LOG_INFO("ICE local address policy: excluded {} link-local and {} synthetic addresses; retained {} addresses",
+           link_local_count, benchmark_count, addresses.size());
 }
 
 bool AddTurnRelay(NiceAgent* agent, guint stream_id, const std::string& address,

@@ -1,4 +1,4 @@
-; Set search path
+﻿; Set search path
 !addincludedir "${__FILEDIR__}"
 
 ; Installer initial constants
@@ -80,7 +80,7 @@ Section "MainSection"
     ${EndIf}
     ; Check if NexView is running
     StrCpy $1 "NexView.exe"
-    
+
     nsProcess::_FindProcess "$1"
     Pop $R0
     ${If} $R0 = 0  ;
@@ -179,7 +179,7 @@ SectionEnd
 Section "Uninstall"
     ; Check if NexView is running
     StrCpy $1 "NexView.exe"
-    
+
     nsProcess::_FindProcess "$1"
     Pop $R0
     ${If} $R0 = 0
@@ -318,6 +318,16 @@ Function RegisterInstalledService
         ExecWait '"$INSTDIR\NexView.exe" --service-start' $0
         ${If} $0 != 0
             MessageBox MB_ICONEXCLAMATION|MB_OK "Could not restart the unattended host. Run NexView.exe --service-start from an administrator terminal."
+        ${Else}
+            DetailPrint "Checking NexView service, host version and signaling"
+            ExecWait '"$INSTDIR\NexView.exe" --service-check' $0
+            ${If} $0 = 0
+                DetailPrint "NexView unattended host online"
+            ${ElseIf} $0 = 4
+                MessageBox MB_ICONEXCLAMATION|MB_OK "NexView 已安装，后台主机已启动，信令尚未上线。请检查网络和服务器设置。" /SD IDOK
+            ${Else}
+                MessageBox MB_ICONEXCLAMATION|MB_OK "NexView 已安装，无人值守自检失败（$0）。请以管理员身份运行 NexView.exe --service-repair 后重试。" /SD IDOK
+            ${EndIf}
         ${EndIf}
     ${EndIf}
     DetailPrint "NexView service registered"

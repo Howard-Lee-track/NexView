@@ -2298,7 +2298,7 @@ std::string NexViewServiceHost::HandleIpcCommand(const std::string& command,
                   "already_console" : "requested"}, {"session_id", client_session_id}}.dump();
   }
   if (normalized == "ping") {
-    return "{\"ok\":true,\"reply\":\"pong\"}";
+    return Json{{"ok", true}, {"reply", "pong"}, {"version", NEXVIEW_VERSION}}.dump();
   }
   if (normalized == "host-presence") return ReadUnattendedHostPresence();
   if (normalized == "status") {

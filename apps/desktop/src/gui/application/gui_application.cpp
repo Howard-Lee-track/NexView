@@ -1246,6 +1246,7 @@ struct GuiApplication::SlintUi {
   bool connection_dialog_gallery = false;
   bool portable_service_dialog_initialized = false;
   std::string recent_model_signature;
+  std::chrono::steady_clock::time_point next_recent_sync{};
   gallery::PreviewResolutionDebouncer recent_preview_resolution;
   gallery::PreviewResolution recent_preview_size;
   std::unordered_map<std::string, slint::Image> recent_preview_images;
@@ -2230,13 +2231,16 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
                               slint::SharedString password, bool remember) {
     try {
       ConnectLan(std::string(address), lan::ParsePort(std::string(port)),
-                 std::string(password), remember, main->get_gallery_mode());
+                 std::string(password), remember, main->get_gallery_mode(), main->get_start_view_only());
       if (lan_connecting_) main->set_lan_key_change("");
     } catch (const std::exception& error) {
       lan_error_ = error.what();
     }
     main->set_lan_connecting(lan_connecting_ != nullptr);
     main->set_lan_message(UiText(lan_error_));
+  });
+  main->on_watch_requested([this](slint::SharedString id) {
+    ConnectFromUi(std::string(id), true);
   });
   main->on_connect_requested(
       [this](slint::SharedString id) { ConnectFromUi(std::string(id)); });
@@ -3815,6 +3819,16 @@ void GuiApplication::SyncMainWindow() {
     show_offline_warning_window_ = false;
   }
 
+  // Device history has no frame-rate dependencies. Do not rebuild labels,
+  // query presence or acquire each peer lock on every video tick.
+  const auto now = std::chrono::steady_clock::now();
+  if (!ui_->main->window().is_visible() || ui_->main->window().is_minimized()) {
+    ui_->next_recent_sync = {};
+    return;
+  }
+  if (!ui_->recent_model_signature.empty() && now < ui_->next_recent_sync) return;
+  ui_->next_recent_sync = now + std::chrono::milliseconds(100);
+
   // Keep this filter separate from DeskHub's current group, keyed by name so
   // adding/removing groups does not silently select a different one by index.
   const auto tr_group = [this](const char* zh) {
@@ -4289,6 +4303,7 @@ void GuiApplication::SyncStreamWindow(StreamView& view) {
   const auto name = SessionDisplayName(props->remote_id_);
   auto title = "NexView — " + (name.empty() ? view.endpoint : name + " (" + view.endpoint + ")");
   if (view.endpoint_window_number > 1) title += " #" + std::to_string(view.endpoint_window_number);
+  if (!props->control_mouse_) title += " · 仅观看";
   stream->set_session_title(UiText(title));
 #if _WIN32
   ConfigureWindowsStreamTaskbar(stream->window().win32_hwnd());
@@ -5751,13 +5766,22 @@ void GuiApplication::ApplySettingsFromConfig(bool reconnect) {
   }
 }
 
-void GuiApplication::ConnectFromUi(const std::string& input) {
+void GuiApplication::ConnectFromUi(const std::string& input, bool view_only) {
+  ui_->main->set_start_view_only(view_only);
+  auto show_existing = [&](const std::shared_ptr<RemoteSession>& session) {
+    if (view_only) {
+      if (controlled_remote_id_ == session->remote_id_) ReleaseControl();
+      session->control_mouse_ = session->enable_mouse_control_ = false;
+      session->clipboard_allowed_ = false;
+    }
+    ShowStreamWindow(session);
+  };
   ui_->gallery_auth_id.clear();
   if (input.rfind("lan-", 0) == 0) {
     if (!LanAvailable()) return;
     if (auto existing = FindRemoteSession(input);
         existing && existing->connection_established_) {
-      ShowStreamWindow(existing);
+      show_existing(existing);
       return;
     }
     for (const auto& [_, recent] : recent_connections_)
@@ -5777,18 +5801,18 @@ void GuiApplication::ConnectFromUi(const std::string& input) {
   ui_->main->set_connection_input_error("");
   if (auto existing = FindRemoteSession(remote_id);
       existing && !existing->closing_ && existing->connection_established_) {
-    ShowStreamWindow(existing);
+    show_existing(existing);
     return;
   }
 
   for (const auto& [_, connection] : recent_connections_) {
     if (connection.remote_id == remote_id) {
       ConnectTo(remote_id, connection.password.c_str(),
-                connection.remember_password);
+                connection.remember_password, false, false, view_only);
       return;
     }
   }
-  ConnectTo(remote_id, "", false);
+  ConnectTo(remote_id, "", false, false, false, view_only);
 }
 
 void GuiApplication::ShowStreamWindow(const std::shared_ptr<RemoteSession>& session) {

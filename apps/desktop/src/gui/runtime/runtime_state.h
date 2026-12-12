@@ -106,6 +106,9 @@ struct PlatformIntegrationState {
   std::atomic<bool> local_service_available_{false};
   std::string local_interactive_stage_;
   uint32_t last_local_secure_input_block_log_tick_ = 0;
+  std::string service_status_payload_;
+  std::string service_status_stage_;
+  bool service_status_available_ = false;
   uint32_t last_windows_service_status_tick_ = 0;
   uint32_t optimistic_windows_secure_desktop_until_tick_ = 0;
 #if NEXVIEW_PORTABLE
@@ -199,6 +202,7 @@ struct ConnectionState {
     std::string password;
     bool remember_password = false;
     bool background = false;
+    bool view_only = false;
   };
   std::unordered_map<std::string, PendingReconnect> pending_reconnects_;
 
@@ -220,6 +224,7 @@ struct ConnectionState {
   std::chrono::steady_clock::time_point pending_presence_probe_started_at_;
   std::string pending_presence_remote_id_;
   std::string pending_presence_password_;
+  bool pending_presence_view_only_ = false;
   bool pending_presence_remember_password_ = false;
 };
 

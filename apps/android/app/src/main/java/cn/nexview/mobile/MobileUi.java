@@ -9,15 +9,31 @@ import android.widget.*;
 
 /** Shared visual tokens for NexView Dark Precision Workbench. Values are in dp/sp. */
 final class MobileUi {
-    static final int BACKGROUND=0xFF0B0F1E, SURFACE=0xFF151C34, INSET=0xFF0D1326,
-            INK=0xFFF1F5F9, SECONDARY=0xFF94A3B8, MUTED=0xFF64748B,
-            LINE=0xFF24304D, BLUE=0xFF5EEAD4, ACCENT_TEXT=0xFF07131D,
-            ACCENT_SOFT=0xFF13353A, ACCENT_BORDER=0xFF23585D,
-            RED=0xFFF87171, GREEN=0xFF5EEAD4;
+    static final int BACKGROUND=0xFF101B2B, SURFACE=0xFF192638, INSET=0xFF101B2B,
+            INK=0xFFEDF5FF, SECONDARY=0xFFA3B2C8, MUTED=0xFF98A9BF,
+            LINE=0xFF2D3C50, BLUE=0xFF67DFC9, ACCENT_TEXT=0xFF07131D,
+            ACCENT_SOFT=0xFF183F42, ACCENT_BORDER=0xFF286358,
+            RED=0xFFF87171, GREEN=0xFF67DFC9;
     static final int FONT_INCREASE_SP = 2;
     static final int SETTINGS_CARD_RADIUS=16, SEGMENT_HEIGHT=34, SEGMENT_INSET=3;
     final Context context;
-    MobileUi(Context context) { this.context=context; }
+    final boolean light;
+    final int surface, line, ink, inset, muted, secondary, accent, soft, border, canvas;
+    MobileUi(Context context) { this(context, false); }
+    MobileUi(Context context, boolean light) {
+        this.context=context;
+        this.light=light;
+        surface=light?0xFFFFFFFF:SURFACE;
+        line=light?0xFFDCE4EB:LINE;
+        ink=light?0xFF162438:INK;
+        inset=light?0xFFF4F7FA:INSET;
+        muted=light?0xFF5D6C7E:MUTED;
+        secondary=light?0xFF506277:SECONDARY;
+        accent=light?0xFF006C5B:BLUE;
+        soft=light?0xFFDDF6F1:ACCENT_SOFT;
+        border=light?0xFF9EDDD1:ACCENT_BORDER;
+        canvas=light?0xFFF3F6F9:BACKGROUND;
+    }
     int dp(float value) { return Math.round(value*context.getResources().getDisplayMetrics().density); }
     GradientDrawable background(int color,int radius) {
         GradientDrawable shape=new GradientDrawable();shape.setColor(color);shape.setCornerRadius(dp(radius));return shape;
@@ -25,7 +41,7 @@ final class MobileUi {
     GradientDrawable outlined(int fillColor,int strokeColor,int radius) {
         GradientDrawable shape=background(fillColor,radius);shape.setStroke(Math.max(1,dp(1)),strokeColor);return shape;
     }
-    void card(View view,int radius) { GradientDrawable shape=background(SURFACE,radius);shape.setStroke(Math.max(1,dp(1)),LINE);view.setBackground(shape);view.setClipToOutline(true); }
+    void card(View view,int radius) { GradientDrawable shape=background(surface,radius);shape.setStroke(Math.max(1,dp(1)),line);view.setBackground(shape);view.setClipToOutline(true); }
     FrameLayout shadowCard(View content,int radius) {
         card(content,radius);
         FrameLayout wrapper=new FrameLayout(context);
@@ -47,7 +63,7 @@ final class MobileUi {
     }
     LinearLayout row() { LinearLayout v=new LinearLayout(context);v.setGravity(Gravity.CENTER_VERTICAL);return v; }
     TextView text(String title,int size,boolean bold) {
-        TextView v=new TextView(context);v.setText(title);v.setTextSize(size + FONT_INCREASE_SP);v.setTextColor(INK);v.setIncludeFontPadding(false);
+        TextView v=new TextView(context);v.setText(title);v.setTextSize(size + FONT_INCREASE_SP);v.setTextColor(ink);v.setIncludeFontPadding(false);
         if(bold)v.setTypeface(null,Typeface.BOLD);return v;
     }
     TextView action(String title,int color,Runnable click) {
@@ -59,11 +75,11 @@ final class MobileUi {
     TextView primary(String title,Runnable click) {
         TextView v=action(title,ACCENT_TEXT,click);
         v.setMaxLines(2);v.setAutoSizeTextTypeUniformWithConfiguration(11 + FONT_INCREASE_SP, 16 + FONT_INCREASE_SP, 1,android.util.TypedValue.COMPLEX_UNIT_SP);
-        GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF5EEAD4,0xFF3DD8C1});gradient.setCornerRadius(dp(12));v.setBackground(gradient);return v;
+        GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xFF67DFC9,0xFF3DD8C1});gradient.setCornerRadius(dp(12));v.setBackground(gradient);return v;
     }
     View iconButton(String icon,String label,Runnable click) {
-        FrameLayout box=new FrameLayout(context);box.setBackground(outlined(SURFACE,LINE,10));
-        Icon glyph=new Icon(context,icon,INK);FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER);box.addView(glyph,p);
+        FrameLayout box=new FrameLayout(context);box.setBackground(outlined(surface,line,10));
+        Icon glyph=new Icon(context,icon,ink);FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER);box.addView(glyph,p);
         box.setContentDescription(label);box.setClickable(true);box.setFocusable(true);box.setOnClickListener(v->click.run());return box;
     }
     View brandMark() {
@@ -111,6 +127,11 @@ final class MobileUi {
         @Override protected void onDraw(Canvas c){
             c.save();c.scale(getWidth()/24f,getHeight()/24f);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.7f);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
             switch(name){
+                case "theme":
+                    c.drawCircle(12,12,8.5f,paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    c.drawArc(3.5f,3.5f,20.5f,20.5f,90,180,true,paint);
+                    break;
                 case "settings":
                     Path gear=new Path();
                     float[] toothAngles={-17,-10,10,17};

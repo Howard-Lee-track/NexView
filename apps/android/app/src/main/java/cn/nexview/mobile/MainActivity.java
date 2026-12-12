@@ -33,7 +33,7 @@ import java.util.Set;
 import static cn.nexview.mobile.MobileUi.*;
 
 public final class MainActivity extends Activity implements NativeSession.Listener {
-    private MobileUi ui;
+    private MobileUi ui, homeUi;
     private PageHost pageHost;
     private AboutPages aboutPages;
     private boolean navigatingBack;
@@ -47,7 +47,13 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private TextView announcementBadge;
     private View announcementRefresh;
     private String announcementServer="";
-    private SharedPreferences preferences;
+    private SharedPreferences preferences, devicePreferences;
+    private boolean pendingViewOnly;
+    private String lastDiagnostic = "";
+
+    private boolean relativeMouse() {
+        return devicePreferences.getBoolean("relativeMouse", preferences.getBoolean("relativeMouse", true));
+    }
     private RecentConnections history;
     private final RecentConnectionPresence recentPresence=new RecentConnectionPresence();
     private LinearLayout recentGrid;
@@ -211,7 +217,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(android.os.Build.VERSION.SDK_INT>=30&&android.os.Build.VERSION.SDK_INT<35)getWindow().setDecorFitsSystemWindows(!dark);
         signalBadge=null;identitySummary=null;homePairingId=null;homePairingFp=null;homeCopyIdBtn=null;homeCopyFpBtn=null;announcementBadge=null;announcementView=null;announcementRefresh=null;
         previewSwitch=null;clearPreviewsButton=null;previewCleanupError=null;previewCards.clear();recentGrid=null;
-        canvas=new FrameLayout(this);canvas.setBackgroundColor(dark?Color.BLACK:BACKGROUND);
+        canvas=new FrameLayout(this);canvas.setBackgroundColor(dark?Color.BLACK:nextPage.equals("home")?homeUi.canvas:BACKGROUND);
         safeArea=new FrameLayout(this);canvas.addView(safeArea,new FrameLayout.LayoutParams(-1,-1));
         root=ui.pageColumn(dark?0:nextPage.equals("home")?1200:720);
         safeArea.addView(root,new FrameLayout.LayoutParams(-1,-1,Gravity.TOP|Gravity.CENTER_HORIZONTAL));
@@ -229,19 +235,20 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     @SuppressWarnings("deprecation")
     private void applySystemBars() {
         boolean sessionPage = "session".equals(page);
+        boolean lightHome = "home".equals(page) && homeUi != null && homeUi.light;
+        int barColor = lightHome ? homeUi.canvas : BACKGROUND;
         boolean immersive = sessionPage && !isInMultiWindowMode();
         Window window = getWindow();
         if (window != null) {
-            window.setStatusBarColor(sessionPage ? Color.BLACK : BACKGROUND);
-            window.setNavigationBarColor(sessionPage ? Color.BLACK : BACKGROUND);
+            window.setStatusBarColor(sessionPage ? Color.BLACK : barColor);
+            window.setNavigationBarColor(sessionPage ? Color.BLACK : barColor);
         }
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController controller = getWindow().getInsetsController();
             if (controller == null) return;
             int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                     | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            // Always use light status/nav icons over our dark precision workbench canvas.
-            controller.setSystemBarsAppearance(0, light);
+            controller.setSystemBarsAppearance(lightHome ? light : 0, light);
             int bars = WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars();
             if (immersive) {
                 controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
@@ -250,7 +257,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
                 controller.show(bars);
             }
         } else {
-            int flags = 0;
+            int flags = lightHome ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0;
             if (immersive) flags |= View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                     | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
             getWindow().getDecorView().setSystemUiVisibility(flags);
@@ -299,136 +306,169 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(getRequestedOrientation()!=orientation)setRequestedOrientation(orientation);
     }
     private void home(String message){
+        homeUi = new MobileUi(this, preferences.getBoolean("lightHome", false));
         backAction=null;updateHomeOrientation();installRoot("home",false);
-        // Compact Top App Bar: NexView brand icon + title + version pill on left; signaling + bell + settings on right
-        LinearLayout toolbar=row();toolbar.setPadding(dp(20),dp(4),dp(20),dp(4));root.addView(toolbar,ui.size(-1,58));
-        View brandIcon=ui.brandMark();
-        toolbar.addView(brandIcon,ui.size(28,28));
-        View brandGap=new View(this);toolbar.addView(brandGap,ui.size(10,1));
-        TextView brandTitle=text("NexView",18,true);brandTitle.setSingleLine();toolbar.addView(brandTitle,ui.size(-2,-2));
-        TextView versionPill=text(isTablet()?L10n.tr("平板端 ")+applicationVersion():applicationVersion(),11,false);
-        versionPill.setTextColor(SECONDARY);versionPill.setSingleLine();versionPill.setPadding(dp(8),dp(3),dp(8),dp(3));
-        versionPill.setBackground(ui.outlined(SURFACE,LINE,10));
-        LinearLayout.LayoutParams vp=ui.size(-2,-2);vp.setMarginStart(dp(8));toolbar.addView(versionPill,vp);
+        // Keep service and notification actions within reach.
+        LinearLayout toolbar=row();toolbar.setPadding(dp(20),dp(4),dp(20),dp(4));root.addView(toolbar,homeUi.size(-1,58));
+        View brandIcon=homeUi.brandMark();
+        toolbar.addView(brandIcon,homeUi.size(28,28));
+        View brandGap=new View(this);toolbar.addView(brandGap,homeUi.size(10,1));
+        TextView brandTitle=homeUi.text("NexView",18,true);brandTitle.setSingleLine();toolbar.addView(brandTitle,homeUi.size(-2,-2));
+        TextView versionPill=homeUi.text(isTablet()?L10n.tr("平板端 ")+applicationVersion():applicationVersion(),11,false);
+        versionPill.setTextColor(homeUi.secondary);versionPill.setSingleLine();versionPill.setPadding(dp(8),dp(3),dp(8),dp(3));
+        versionPill.setBackground(homeUi.outlined(homeUi.surface,homeUi.line,10));
+        LinearLayout.LayoutParams vp=homeUi.size(-2,-2);vp.setMarginStart(dp(8));if (isTablet()) toolbar.addView(versionPill,vp);
         toolbar.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-        signalBadge=text("",12,true);signalBadge.setGravity(Gravity.CENTER);signalBadge.setPadding(dp(12),0,dp(12),0);signalBadge.setSingleLine(true);
+        signalBadge=homeUi.text("",12,true);signalBadge.setGravity(Gravity.CENTER);signalBadge.setPadding(dp(12),0,dp(12),0);signalBadge.setSingleLine(true);
         signalBadge.setOnClickListener(v->{
             if (!privateServerConfigured()) settings();
             else if(!preferences.getBoolean("networkConsent",false))consent(this::renderSignaling);
             else if(signalState==1)toast(L10n.tr("已连接 ")+serverKey());
             else {stopSignaling();ensureSignaling();}
         });
-        LinearLayout.LayoutParams sbParams=ui.size(-2,34);sbParams.setMarginEnd(dp(10));toolbar.addView(signalBadge,sbParams);
-        FrameLayout announcementButton=(FrameLayout)ui.iconButton("envelope",L10n.tr("通知公告"),this::announcements);announcementButton.setClipChildren(false);toolbar.setClipChildren(false);toolbar.setClipToPadding(false);
-        announcementBadge=text("",10,true);announcementBadge.setTextColor(Color.WHITE);announcementBadge.setGravity(Gravity.CENTER);announcementBadge.setMinWidth(dp(16));announcementBadge.setPadding(dp(4),0,dp(4),0);announcementBadge.setBackground(ui.background(0xFFEF4444,12));announcementBadge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams sbParams=homeUi.size(-2,34);sbParams.setMarginEnd(dp(10));toolbar.addView(signalBadge,sbParams);
+        FrameLayout announcementButton=(FrameLayout)homeUi.iconButton("envelope",L10n.tr("通知公告"),this::announcements);announcementButton.setClipChildren(false);toolbar.setClipChildren(false);toolbar.setClipToPadding(false);
+        announcementBadge=homeUi.text("",10,true);announcementBadge.setTextColor(Color.WHITE);announcementBadge.setGravity(Gravity.CENTER);announcementBadge.setMinWidth(dp(16));announcementBadge.setPadding(dp(4),0,dp(4),0);announcementBadge.setBackground(homeUi.background(0xFFEF4444,12));announcementBadge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout.LayoutParams badgePosition=new FrameLayout.LayoutParams(-2,dp(16),Gravity.TOP|Gravity.END);badgePosition.topMargin=-dp(3);badgePosition.setMarginEnd(-dp(5));announcementButton.addView(announcementBadge,badgePosition);renderAnnouncements();
-        toolbar.addView(announcementButton,ui.size(38,38));View spacer=new View(this);toolbar.addView(spacer,ui.size(10,1));
-        FrameLayout settingsButton=(FrameLayout)ui.iconButton("settings",L10n.tr("设置"),this::settings);
-        toolbar.addView(settingsButton,ui.size(38,38));
-        ui.divider(root);
+        toolbar.addView(announcementButton,homeUi.size(38,38));View spacer=new View(this);toolbar.addView(spacer,homeUi.size(10,1));
+        if (isTablet()) {
+            toolbar.addView(homeUi.iconButton("theme",homeUi.light ? "深色首页" : "浅色首页", () -> {
+                String draft = remote.getText().toString();
+                preferences.edit().putBoolean("lightHome", !homeUi.light).apply();
+                home("");
+                remote.setText(draft);
+            }),homeUi.size(38,38));
+            toolbar.addView(new View(this),homeUi.size(10,1));
+        }
+        FrameLayout settingsButton=(FrameLayout)homeUi.iconButton("settings",L10n.tr("设置"),this::settings);
+        toolbar.addView(settingsButton,homeUi.size(38,38));
+        HomeLayout layout=new HomeLayout(homeUi);root.addView(layout,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=layout.panels;
 
-        HomeLayout layout=new HomeLayout(ui);root.addView(layout,new LinearLayout.LayoutParams(-1,0,1));LinearLayout content=layout.panels;
-
-        // Left Column: Connection Card + Local Pairing Info Card (1.0.4 RC3)
-        LinearLayout leftColumn=column();leftColumn.setClipChildren(false);leftColumn.setClipToPadding(false);
-        content.addView(leftColumn);
-
-        LinearLayout connection=column();connection.setPadding(dp(18),dp(18),dp(18),dp(18));leftColumn.addView(ui.shadowCard(connection,16));
-        connection.addView(text(L10n.tr("连接远程桌面"),17,true));
-        ui.gap(connection,4);
-        TextView connectHint=text(L10n.tr("支持设备 ID、IP 或域名加密直连"),12,false);connectHint.setTextColor(SECONDARY);connection.addView(connectHint);
-        ui.gap(connection,14);
+        LinearLayout connection = new LinearLayout(this) {
+            @Override protected void onMeasure(int width, int height) {
+                boolean wide = MeasureSpec.getSize(width) >= dp(700);
+                setOrientation(wide ? HORIZONTAL : VERTICAL);
+                setGravity(Gravity.CENTER_VERTICAL);
+                LinearLayout.LayoutParams input = (LinearLayout.LayoutParams) getChildAt(1).getLayoutParams();
+                input.width = wide ? 0 : -1;
+                input.weight = wide ? 1 : 0;
+                input.setMargins(wide ? dp(18) : 0, wide ? 0 : dp(12), wide ? dp(14) : 0, wide ? 0 : dp(12));
+                getChildAt(2).getLayoutParams().width = wide ? dp(238) : -1;
+                super.onMeasure(width, height);
+            }
+        };
+        connection.setPadding(dp(20),dp(16),dp(20),dp(16));
+        homeUi.card(connection,16);
+        content.addView(connection,homeUi.size(-1,-2));
+        connection.addView(homeUi.text("快速连接",17,true),homeUi.size(-2,-2));
         remote=field(L10n.tr("输入设备 ID、IP 或域名"), InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_VARIATION_URI | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        remote.setTextColor(homeUi.ink);
+        remote.setHintTextColor(homeUi.muted);
+        remote.setBackground(homeUi.outlined(homeUi.inset,homeUi.line,12));
         remote.setImeOptions(remote.getImeOptions() | android.view.inputmethod.EditorInfo.IME_FLAG_FORCE_ASCII);
         remote.setTextSize(19 + MobileUi.FONT_INCREASE_SP);remote.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
-        remote.setOnFocusChangeListener((view,focused)->{GradientDrawable shape=ui.background(INSET,12);shape.setStroke(dp(focused?2:1),focused?BLUE:LINE);remote.setBackground(shape);});
+        remote.setOnFocusChangeListener((view,focused)->{GradientDrawable shape=homeUi.background(homeUi.inset,12);shape.setStroke(dp(focused?2:1),focused?homeUi.accent:homeUi.line);view.setBackground(shape);});
         String lastRemote=preferences.getString("lastRemote","");
         remote.setText(formatId(lastRemote));
-        connection.addView(remote,ui.size(-1,52));
-        ui.gap(connection,12);
-        TextView connect=ui.primary(L10n.tr("发起连接  →"),()->promptConnection(id()));connect.setContentDescription(L10n.tr("连接"));
-        connection.addView(connect,ui.size(-1,48));
-        if(!lastRemote.isEmpty()){
-            ui.gap(connection,10);
-            TextView lastHint=text(L10n.format("上次连接：{0}",formatId(lastRemote)),11,false);lastHint.setTextColor(MUTED);lastHint.setSingleLine();lastHint.setEllipsize(TextUtils.TruncateAt.END);
-            connection.addView(lastHint);
-        }
-        Runnable update=()->{connect.setEnabled(!id().isEmpty());connect.setAlpha(id().isEmpty()?.45f:1);};update.run();
+        connection.addView(remote,homeUi.size(-1,52));
+        LinearLayout buttons = row();
+        connection.addView(buttons,homeUi.size(-1,-2));
+        TextView connect = homeUi.primary("连接桌面  →", () -> promptConnection(id()));
+        TextView watch = homeUi.action("仅观看", homeUi.accent, () -> promptConnection(id(),true));
+        watch.setBackground(homeUi.background(homeUi.soft,12));
+        buttons.addView(connect,new LinearLayout.LayoutParams(0,dp(50),1));
+        LinearLayout.LayoutParams watchSize = homeUi.size(90,50);
+        watchSize.setMarginStart(dp(10));
+        buttons.addView(watch,watchSize);
+        Runnable update = () -> {
+            boolean valid = !id().isEmpty();
+            connect.setEnabled(valid);
+            watch.setEnabled(valid);
+            buttons.setAlpha(valid ? 1f : .55f);
+        };
+        update.run();
         remote.addTextChangedListener(new TextWatcher(){boolean editing;public void beforeTextChanged(CharSequence s,int start,int count,int after){}public void onTextChanged(CharSequence s,int start,int before,int count){update.run();}public void afterTextChanged(Editable value){if(editing)return;String formatted=formatId(value.toString());if(!formatted.equals(value.toString())){editing=true;int cursor=remote.getSelectionStart(),digits=value.subSequence(0,Math.max(0,cursor)).toString().replaceAll("[^0-9]","").length();remote.setText(formatted);remote.setSelection(Math.min(formatted.length(),digits+Math.max(0,digits-1)/3));editing=false;}}});
 
-        ui.gap(leftColumn,16);
-
-        // Card 2: Local Pairing Info Card (separate Device ID & Fingerprint copy for 1.0.4 RC3 trusted devices)
-        LinearLayout pairing=column();pairing.setPadding(dp(18),dp(16),dp(18),dp(16));leftColumn.addView(ui.shadowCard(pairing,16));
-        pairing.addView(text(L10n.tr("本机配对信息"),15,true));
-        ui.gap(pairing,4);
-        TextView pairingSub=text(L10n.tr("在电脑端「可信设备」中分别填写以下两项"),11,false);pairingSub.setTextColor(SECONDARY);pairing.addView(pairingSub);
-        ui.gap(pairing,12);
+        LinearLayout pairing = column();
+        pairing.setPadding(dp(16),dp(8),dp(16),dp(12));
+        pairing.setVisibility(View.GONE);
+        TextView pairingSub=homeUi.text(L10n.tr("在电脑端「可信设备」中分别填写以下两项"),11,false);pairingSub.setTextColor(homeUi.secondary);pairing.addView(pairingSub);
+        homeUi.gap(pairing,12);
 
         // Pairing Row 1: Local Device ID
-        LinearLayout idRow=row();idRow.setPadding(dp(12),dp(9),dp(8),dp(9));idRow.setBackground(ui.outlined(INSET,LINE,10));
+        LinearLayout idRow=row();idRow.setPadding(dp(12),dp(9),dp(8),dp(9));idRow.setBackground(homeUi.outlined(homeUi.inset,homeUi.line,10));
         LinearLayout idTexts=column();
-        TextView idCap=text(L10n.tr("本机 ID"),11,false);idCap.setTextColor(MUTED);idTexts.addView(idCap);
-        homePairingId=text("—",14,true);homePairingId.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);homePairingId.setSingleLine();homePairingId.setEllipsize(TextUtils.TruncateAt.END);
+        TextView idCap=homeUi.text(L10n.tr("本机 ID"),11,false);idCap.setTextColor(homeUi.muted);idTexts.addView(idCap);
+        homePairingId=homeUi.text("—",14,true);homePairingId.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);homePairingId.setSingleLine();homePairingId.setEllipsize(TextUtils.TruncateAt.END);
         idTexts.addView(homePairingId);
         idRow.addView(idTexts,new LinearLayout.LayoutParams(0,-2,1));
-        homeCopyIdBtn=text(L10n.tr("复制"),12,true);homeCopyIdBtn.setTextColor(INK);homeCopyIdBtn.setGravity(Gravity.CENTER);
-        homeCopyIdBtn.setPadding(dp(12),dp(6),dp(12),dp(6));homeCopyIdBtn.setBackground(ui.outlined(0xFF1A2542,0xFF2B3B60,8));
+        homeCopyIdBtn=homeUi.text(L10n.tr("复制"),12,true);homeCopyIdBtn.setTextColor(homeUi.ink);homeCopyIdBtn.setGravity(Gravity.CENTER);
+        homeCopyIdBtn.setPadding(dp(12),dp(6),dp(12),dp(6));homeCopyIdBtn.setBackground(homeUi.outlined(homeUi.inset,homeUi.line,8));
         homeCopyIdBtn.setOnClickListener(v->{
             String devId=localIdentity.split("@",2)[0];
             if(devId.isEmpty()){toast(L10n.tr("正在获取本机 ID…"));return;}
             copyToClipboard(L10n.tr("设备 ID"),devId);
         });
-        idRow.addView(homeCopyIdBtn,ui.size(-2,-2));
-        pairing.addView(idRow,ui.size(-1,-2));
+        idRow.addView(homeCopyIdBtn,homeUi.size(-2,-2));
+        pairing.addView(idRow,homeUi.size(-1,-2));
 
-        ui.gap(pairing,8);
+        homeUi.gap(pairing,8);
 
         // Pairing Row 2: Device Fingerprint
-        LinearLayout fpRow=row();fpRow.setPadding(dp(12),dp(9),dp(8),dp(9));fpRow.setBackground(ui.outlined(INSET,LINE,10));
+        LinearLayout fpRow=row();fpRow.setPadding(dp(12),dp(9),dp(8),dp(9));fpRow.setBackground(homeUi.outlined(homeUi.inset,homeUi.line,10));
         LinearLayout fpTexts=column();
-        TextView fpCap=text(L10n.tr("设备指纹"),11,false);fpCap.setTextColor(MUTED);fpTexts.addView(fpCap);
-        homePairingFp=text(L10n.tr("加载中…"),12,false);homePairingFp.setTypeface(Typeface.MONOSPACE);homePairingFp.setTextColor(SECONDARY);homePairingFp.setSingleLine();homePairingFp.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        TextView fpCap=homeUi.text(L10n.tr("设备指纹"),11,false);fpCap.setTextColor(homeUi.muted);fpTexts.addView(fpCap);
+        homePairingFp=homeUi.text(L10n.tr("加载中…"),12,false);homePairingFp.setTypeface(Typeface.MONOSPACE);homePairingFp.setTextColor(homeUi.secondary);homePairingFp.setSingleLine();homePairingFp.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         fpTexts.addView(homePairingFp);
         fpRow.addView(fpTexts,new LinearLayout.LayoutParams(0,-2,1));
-        homeCopyFpBtn=text(L10n.tr("复制"),12,true);homeCopyFpBtn.setTextColor(INK);homeCopyFpBtn.setGravity(Gravity.CENTER);
-        homeCopyFpBtn.setPadding(dp(12),dp(6),dp(12),dp(6));homeCopyFpBtn.setBackground(ui.outlined(0xFF1A2542,0xFF2B3B60,8));
+        homeCopyFpBtn=homeUi.text(L10n.tr("复制"),12,true);homeCopyFpBtn.setTextColor(homeUi.ink);homeCopyFpBtn.setGravity(Gravity.CENTER);
+        homeCopyFpBtn.setPadding(dp(12),dp(6),dp(12),dp(6));homeCopyFpBtn.setBackground(homeUi.outlined(homeUi.inset,homeUi.line,8));
         homeCopyFpBtn.setOnClickListener(v->{
             if(homePairingFingerprint.isEmpty()){toast(L10n.tr("安全存储不可用，请解锁设备后重试"));return;}
             copyToClipboard(L10n.tr("设备指纹"),homePairingFingerprint);
         });
-        fpRow.addView(homeCopyFpBtn,ui.size(-2,-2));
-        pairing.addView(fpRow,ui.size(-1,-2));
+        fpRow.addView(homeCopyFpBtn,homeUi.size(-2,-2));
+        pairing.addView(fpRow,homeUi.size(-1,-2));
         renderSignaling();
         loadHomePairingFingerprint();
 
-        // Right Column: Recent Connections Wall
-        LinearLayout recent=column();recent.setPadding(dp(18),dp(16),dp(18),dp(16));ui.card(recent,16);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(20);content.addView(recent,p);
-        JSONArray records=history.list(serverKey());recentPresence.watch(records,android.os.SystemClock.elapsedRealtime());LinearLayout heading=row();heading.addView(text(L10n.tr("最近连接"),17,true),new LinearLayout.LayoutParams(0,-2,1));
+        // Recent devices use local illustrations until the user enables screen previews.
+        LinearLayout recent=column();recent.setPadding(0,dp(8),0,0);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,0,1);p.topMargin=dp(20);content.addView(recent,p);
+        JSONArray records=history.list(serverKey());recentPresence.watch(records,android.os.SystemClock.elapsedRealtime());LinearLayout heading=row();heading.addView(homeUi.text(L10n.tr("最近连接"),17,true),new LinearLayout.LayoutParams(0,-2,1));
         if(!serverKey().equals(recentFilterServer)){recentFilter=null;recentFilterServer=serverKey();}
         if(records.length()>0){
-            recentCount=text("",12,false);recentCount.setTextColor(SECONDARY);heading.addView(recentCount);
-            recentFilterButton=text("",12,true);recentFilterButton.setTextColor(BLUE);
+            recentCount=homeUi.text("",12,false);recentCount.setTextColor(homeUi.secondary);heading.addView(recentCount);
+            recentFilterButton=homeUi.text("",12,true);recentFilterButton.setTextColor(homeUi.accent);
             recentFilterButton.setSingleLine();recentFilterButton.setEllipsize(TextUtils.TruncateAt.END);
             recentFilterButton.setMaxWidth(dp(128));recentFilterButton.setPadding(dp(12),dp(6),dp(12),dp(6));
-            recentFilterButton.setBackground(ui.outlined(ACCENT_SOFT,ACCENT_BORDER,12));
+            recentFilterButton.setBackground(homeUi.outlined(homeUi.soft,homeUi.border,12));
             recentFilterButton.setGravity(Gravity.CENTER);recentFilterButton.setOnClickListener(v->showRecentFilter());
-            LinearLayout.LayoutParams fp=ui.size(-2,-2);fp.setMarginStart(dp(10));
+            LinearLayout.LayoutParams fp=homeUi.size(-2,-2);fp.setMarginStart(dp(10));
             heading.addView(recentFilterButton,fp);
         }
         recent.addView(heading);
         if(records.length()==0){
-            LinearLayout empty=column();empty.setGravity(Gravity.CENTER);recent.addView(empty,new LinearLayout.LayoutParams(-1,0,1));empty.addView(ui.icon("history",MUTED),ui.size(34,34));ui.gap(empty,12);
-            TextView emptyTitle=text(L10n.tr("还没有连接记录"),16,true);emptyTitle.setGravity(Gravity.CENTER);empty.addView(emptyTitle);ui.gap(empty,8);TextView hint=text(L10n.tr("成功连接后，这里会显示最近的远程设备。"),13,false);hint.setTextColor(SECONDARY);hint.setGravity(Gravity.CENTER);empty.addView(hint);
+            LinearLayout empty=column();empty.setGravity(Gravity.CENTER);recent.addView(empty,new LinearLayout.LayoutParams(-1,0,1));empty.addView(homeUi.icon("history",homeUi.muted),homeUi.size(34,34));homeUi.gap(empty,12);
+            TextView emptyTitle=homeUi.text(L10n.tr("还没有连接记录"),16,true);emptyTitle.setGravity(Gravity.CENTER);empty.addView(emptyTitle);homeUi.gap(empty,8);TextView hint=homeUi.text(L10n.tr("成功连接后，这里会显示最近的远程设备。"),13,false);hint.setTextColor(homeUi.secondary);hint.setGravity(Gravity.CENTER);empty.addView(hint);
         }else{
-            ui.gap(recent,14);ScrollView scroll=new ScrollView(this);recent.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));recentGrid=column();scroll.addView(recentGrid);
+            homeUi.gap(recent,14);ScrollView scroll=new ScrollView(this);recent.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));recentGrid=column();scroll.addView(recentGrid);
             recentGrid.addOnLayoutChangeListener((view,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom)->{
                 int width=right-left;if(width<=0)return;
-                int columns=width<dp(300)?1:Math.max(2,Math.min(4,(width+dp(12))/dp(220)));
+                int columns = width >= dp(700) ? 2 : 1;
                 if(columns!=recentColumns){recentColumns=columns;view.post(()->{if(view==recentGrid)renderRecentConnections();});}
             });renderRecentConnections();
         }
+        TextView pairingToggle = homeUi.action("本机 ID 与配对指纹  ▾", homeUi.secondary, () -> {});
+        pairingToggle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        pairingToggle.setTextSize(15);
+        pairingToggle.setOnClickListener(v -> {
+            boolean open = pairing.getVisibility() != View.VISIBLE;
+            pairing.setVisibility(open ? View.VISIBLE : View.GONE);
+            pairingToggle.setText(open ? "收起配对信息  ▴" : "本机 ID 与配对指纹  ▾");
+        });
+        content.addView(pairingToggle,homeUi.size(-1,48));
+        content.addView(pairing,homeUi.size(-1,-2));
         if(!message.isEmpty())pendingConnectionMessage=message;
         showConnectionMessage();
     }
@@ -460,7 +500,11 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private void showConnectionMessage(){
         if(pendingConnectionMessage.isEmpty()||!foreground||isFinishing()||isDestroyed())return;
         if(connectionDialog!=null)connectionDialog.dismiss();
-        connectionDialog=new AlertDialog.Builder(this).setTitle(L10n.tr("连接提示")).setMessage(pendingConnectionMessage).setPositiveButton(L10n.tr("确定"),null).create();
+        AlertDialog.Builder notice = new AlertDialog.Builder(this).setTitle(L10n.tr("连接提示"))
+                .setMessage(pendingConnectionMessage).setPositiveButton(L10n.tr("确定"),null);
+        String summary = lastDiagnostic;
+        if (!summary.isEmpty()) notice.setNeutralButton("复制诊断摘要", (d,w) -> copyToClipboard("NexView", summary));
+        connectionDialog=notice.create();
         connectionDialog.setOnDismissListener(dialog->connectionDialog=null);
         pendingConnectionMessage="";connectionDialog.show();
     }
@@ -490,10 +534,10 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         recentFilterButton.setContentDescription(L10n.tr("分组")+" · "+recentGroupLabel(recentFilter));
         recentGrid.removeAllViews();previewCards.clear();
         if(records.length()==0){
-            TextView empty=text(L10n.tr("该分组暂无近期连接"),14,false);
-            empty.setGravity(Gravity.CENTER);empty.setTextColor(SECONDARY);recentGrid.addView(empty,ui.size(-1,72));
+            TextView empty=homeUi.text(L10n.tr("该分组暂无近期连接"),14,false);
+            empty.setGravity(Gravity.CENTER);empty.setTextColor(homeUi.secondary);recentGrid.addView(empty,homeUi.size(-1,72));
         }
-        for(int i=0;i<records.length();i+=recentColumns){LinearLayout line=row();line.setGravity(Gravity.TOP);recentGrid.addView(line);for(int j=i;j<i+recentColumns;j++){View card=j<records.length()?recentCard(records.optJSONObject(j)):new View(this);LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-2,1);if(j>i)cell.setMarginStart(dp(12));line.addView(card,cell);}ui.gap(recentGrid,12);}
+        for(int i=0;i<records.length();i+=recentColumns){LinearLayout line=row();line.setGravity(Gravity.TOP);recentGrid.addView(line);for(int j=i;j<i+recentColumns;j++){View card=j<records.length()?recentCard(records.optJSONObject(j)):new View(this);LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,-2,1);if(j>i)cell.setMarginStart(dp(12));line.addView(card,cell);}homeUi.gap(recentGrid,12);}
     }
     private String recentGroupLabel(String filter) {
         if (filter == null) return L10n.tr("全部设备");
@@ -534,33 +578,33 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     private View recentCard(JSONObject item){
         if(item==null)return new View(this);String id=item.optString("id"),platform=item.optString("platform");
-        LinearLayout card=column();ui.card(card,14);FrameLayout preview=new FrameLayout(this){@Override protected void onMeasure(int w,int h){super.onMeasure(w,MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w)*9/16,MeasureSpec.EXACTLY));}};
-        int color=platform.equals("windows")?0xFF17284A:platform.equals("macos")?0xFF2A1F47:platform.equals("linux")?0xFF3B2416:0xFF1D2740;preview.setBackgroundColor(color);
-        TextView label=text(platform.equals("windows")?"Windows":platform.equals("macos")?"macOS":platform.equals("linux")?"Linux":L10n.tr("远程电脑"),17,true);label.setGravity(Gravity.CENTER);label.setTextColor(0xFFCBD5E1);preview.addView(label,new FrameLayout.LayoutParams(-1,-1));card.addView(preview,ui.size(-1,84));
+        LinearLayout card=column();homeUi.card(card,14);FrameLayout preview=new FrameLayout(this){@Override protected void onMeasure(int w,int h){super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.min(dp(206),MeasureSpec.getSize(w)*2/5),MeasureSpec.EXACTLY));}};
+        preview.setBackground(new DesktopLandscape(id.hashCode()));
+
         ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setVisibility(View.GONE);image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);preview.addView(image,new FrameLayout.LayoutParams(-1,-1));
-        String server=serverKey();Runnable load=()->{if(!image.isAttachedToWindow())return;Object binding=new Object();image.setTag(binding);image.setImageDrawable(null);image.setVisibility(View.GONE);label.setVisibility(View.VISIBLE);
-            previews.load(server,id,bitmap->{if(image.getTag()!=binding||!image.isAttachedToWindow()){if(bitmap!=null)bitmap.recycle();return;}if(bitmap!=null){image.setImageBitmap(bitmap);image.setVisibility(View.VISIBLE);label.setVisibility(View.GONE);}});};previewCards.add(load);image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View view){load.run();}public void onViewDetachedFromWindow(View view){image.setTag(null);}});if(image.isAttachedToWindow())load.run();
+        String server=serverKey();Runnable load=()->{if(!image.isAttachedToWindow())return;Object binding=new Object();image.setTag(binding);image.setImageDrawable(null);image.setVisibility(View.GONE);
+            previews.load(server,id,bitmap->{if(image.getTag()!=binding||!image.isAttachedToWindow()){if(bitmap!=null)bitmap.recycle();return;}if(bitmap!=null){image.setImageBitmap(bitmap);image.setVisibility(View.VISIBLE);}});};previewCards.add(load);image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View view){load.run();}public void onViewDetachedFromWindow(View view){image.setTag(null);}});if(image.isAttachedToWindow())load.run();
 
         // Top-left dark translucent online/offline status badge on preview
         boolean online=recentPresence.isOnline(id,android.os.SystemClock.elapsedRealtime());
         String availability=id.contains(":")?"IP":online?L10n.tr("在线"):L10n.tr("离线");
-        TextView statusPill=text("● "+availability,10,true);
-        statusPill.setTextColor(online?GREEN:SECONDARY);
+        TextView statusPill=homeUi.text("● "+availability,10,true);
+        statusPill.setTextColor(online?GREEN:0xFFCBD5E1);
         statusPill.setPadding(dp(8),dp(3),dp(8),dp(3));
-        statusPill.setBackground(ui.outlined(0xE00B0F1E,online?ACCENT_BORDER:LINE,10));
+        statusPill.setBackground(homeUi.outlined(0xE00B0F1E,online?homeUi.border:homeUi.line,10));
         FrameLayout.LayoutParams sp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START);
         sp.setMargins(dp(8),dp(8),0,0);
         preview.addView(statusPill,sp);
 
         Runnable actions=()->showRecentActions(server,item);
-        GradientDrawable capsule = ui.background(0xCC0B0F1E, 9);
+        GradientDrawable capsule = homeUi.background(0xCC0B0F1E, 9);
         capsule.setStroke(Math.max(1, dp(0.75f)), 0xFF334469);
         ImageButton more = new ImageButton(this);
         more.setImageResource(R.drawable.ic_more_horizontal);
         more.setScaleType(ImageView.ScaleType.CENTER);
         more.setBackground(new InsetDrawable(capsule, dp(9), dp(13.5f), dp(9), dp(13.5f)));
         more.setPadding(0, 0, 0, 0);
-        more.setColorFilter(INK);
+        more.setColorFilter(homeUi.ink);
         more.setContentDescription(L10n.tr("更多操作"));
         more.setOnClickListener(v -> actions.run());
         preview.addView(more, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END));
@@ -568,24 +612,22 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         String title=RecentConnections.displayName(item);
         LinearLayout footerRow=row();footerRow.setPadding(dp(11),dp(10),dp(10),dp(10));
         LinearLayout caption=column();
-        TextView name=text(title,13,true);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.END);caption.addView(name);ui.gap(caption,3);
+        TextView name=homeUi.text(title,13,true);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.END);caption.addView(name);homeUi.gap(caption,3);
         Set<String> groups=RecentConnections.groups(item);
         if(!groups.isEmpty()){
-            TextView groupNames=text(TextUtils.join(" · ",groups),10,false);groupNames.setTextColor(SECONDARY);
-            groupNames.setSingleLine();groupNames.setEllipsize(TextUtils.TruncateAt.END);caption.addView(groupNames);ui.gap(caption,2);
+            TextView groupNames=homeUi.text(TextUtils.join(" · ",groups),10,false);groupNames.setTextColor(homeUi.secondary);
+            groupNames.setSingleLine();groupNames.setEllipsize(TextUtils.TruncateAt.END);caption.addView(groupNames);homeUi.gap(caption,2);
         }
-        LinearLayout details=row();TextView detail=text(id.contains(":") ? id : formatId(id),11,false);detail.setTypeface(Typeface.MONOSPACE);detail.setTextColor(SECONDARY);detail.setSingleLine();detail.setEllipsize(TextUtils.TruncateAt.END);details.addView(detail,new LinearLayout.LayoutParams(-2,-2));
-        if(item.optBoolean("remember")){View key=ui.icon("key",BLUE);key.setContentDescription(L10n.tr("已保存密码"));LinearLayout.LayoutParams keySize=ui.size(10,10);keySize.leftMargin=dp(6);details.addView(key,keySize);}
+        LinearLayout details=row();TextView detail=homeUi.text((platform.equals("windows")?"Windows · ":"")+(id.contains(":") ? id : formatId(id)),11,false);detail.setTypeface(Typeface.MONOSPACE);detail.setTextColor(homeUi.secondary);detail.setSingleLine();detail.setEllipsize(TextUtils.TruncateAt.END);details.addView(detail,new LinearLayout.LayoutParams(-2,-2));
+        if(item.optBoolean("remember")){View key=homeUi.icon("key",homeUi.accent);key.setContentDescription(L10n.tr("已保存密码"));LinearLayout.LayoutParams keySize=homeUi.size(10,10);keySize.leftMargin=dp(6);details.addView(key,keySize);}
         caption.addView(details);
         footerRow.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
 
-        // Right circular mint-tinted quick-connect arrow indicator
-        FrameLayout arrowBox=new FrameLayout(this);
-        arrowBox.setBackground(ui.outlined(online?ACCENT_SOFT:0xFF1A2340,online?ACCENT_BORDER:LINE,10));
-        arrowBox.addView(ui.icon("arrow",online?BLUE:MUTED),new FrameLayout.LayoutParams(dp(16),dp(16),Gravity.CENTER));
-        LinearLayout.LayoutParams abp=ui.size(30,30);abp.setMarginStart(dp(8));
-        footerRow.addView(arrowBox,abp);
-
+        TextView view = homeUi.action("仅观看", homeUi.ink, () -> promptConnection(id, true));
+        view.setTextSize(15);
+        footerRow.addView(view,homeUi.size(74,48));
+        TextView start = homeUi.primary("连接 →", () -> promptConnection(id));
+        footerRow.addView(start,homeUi.size(82,48));
         card.addView(footerRow);
         card.setContentDescription(L10n.tr("连接 ")+title+"，ID "+id+(item.optBoolean("remember")?L10n.tr("，已保存密码"):"")+"，"+availability);card.setClickable(true);card.setFocusable(true);card.setOnClickListener(v->promptConnection(id));
         card.setOnLongClickListener(v->{actions.run();return true;});return card;
@@ -663,10 +705,12 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         });
         updateUngrouped.run();
     }
-    private void promptConnection(String id){
+    private void promptConnection(String id) { promptConnection(id, false); }
+    private void promptConnection(String id, boolean viewOnly){
         if (session != null || (passwordDialog != null && passwordDialog.isShowing()) ||
                 (privacyDialog != null && privacyDialog.isShowing())) return;
         hideKeyboard();
+        pendingViewOnly = viewOnly;
         final String target = id.matches("[0-9]{9}") ? id : NativeSession.directEndpoint(id);
         if (target.isEmpty()) { remote.setError(L10n.tr("请输入设备 ID、IP 或域名")); remote.requestFocus(); return; }
         if (!target.contains(":") && !privateServerConfigured()) {
@@ -745,12 +789,15 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         remoteServiceAvailable=false;receivedFile=null;
         resetVideoSettings();
         previewCapture=previews.begin(serverKey(),id);previewCopying=false;previewAttempts=0;
-        connectedRemote=id;pendingPassword=rememberPassword?secret:"";ready=false;muted=preferences.getBoolean("remoteMuted",false);selectedDisplay=0;hostPlatform="";remoteClipboard="";displays=new JSONArray();preferences.edit().putString("lastRemote",id).apply();
+        devicePreferences = DevicePreferences.open(this, serverKey(), id);
+        connectedRemote=id;pendingPassword=rememberPassword?secret:"";ready=false;muted=devicePreferences.getBoolean("remoteMuted",preferences.getBoolean("remoteMuted",false));selectedDisplay=0;hostPlatform="";remoteClipboard="";displays=new JSONArray();preferences.edit().putString("lastRemote",id).apply();
         if (!id.contains(":")) {
             ensureSignaling();
             if(signaling==null){pendingPassword="";toast(L10n.tr("请先完成联网授权"));return;}
         }
         session=new NativeSession(this,host,port,id,secret,this);
+        session.viewOnly = pendingViewOnly;
+        session.initiallyMuted = muted;
         session.expectedKey=expectedHostKey;session.savedCredential=saved;
         showProgress();
         session.start();
@@ -762,8 +809,8 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         dialog.setContentView(card);dialog.setCanceledOnTouchOutside(false);dialog.setOnCancelListener(d->end(""));Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setDimAmount(.08f);}dialog.show();if(w!=null)w.setLayout(dp(292),-2);
     }
     private void sessionScreen(boolean autoLandscape){
-        installRoot("session",true);remoteOrientation.begin(autoLandscape,!isTablet()&&!isInMultiWindowMode());video=new RemoteVideoView(this,session);video.setCursorDisplay(selectedDisplay);video.setRelative(preferences.getBoolean("relativeMouse",true));
-        controls=new SessionControls(this,ui,video,preferences,new SessionControls.Actions(){
+        installRoot("session",true);remoteOrientation.begin(autoLandscape,!isTablet()&&!isInMultiWindowMode());video=new RemoteVideoView(this,session);video.setCursorDisplay(selectedDisplay);video.setRelative(relativeMouse());
+        controls=new SessionControls(this,ui,video,devicePreferences,new SessionControls.Actions(){
             public void disconnect(){end("");}public void display(){MainActivity.this.selectDisplay();}
             public void selectDisplay(int index){switchDisplay(index);}
             public void clipboard(){MainActivity.this.clipboard();}
@@ -772,15 +819,15 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             public void key(int code){tapKey(code);}
             public boolean textEdit(int count,String value){return sendTextEdit(count,value);}
             public void chord(int code,int[] modifiers){if(ready&&session!=null)session.chord(code,modifiers);}public void shortcut(int code){MainActivity.this.shortcut(code);}public void text(String value){sendText(value);}
-            public void mute(){muted=!muted;preferences.edit().putBoolean("remoteMuted",muted).apply();if(session!=null)session.control(2,muted?0:1);controls.setMuted(muted);}
-            public void mouse(){boolean relative=!preferences.getBoolean("relativeMouse",true);preferences.edit().putBoolean("relativeMouse",relative).apply();video.setRelative(relative);controls.setRelative(relative);}
+            public void mute(){muted=!muted;devicePreferences.edit().putBoolean("remoteMuted",muted).apply();if(session!=null)session.control(2,muted?0:1);controls.setMuted(muted);}
+            public void mouse(){boolean relative=!relativeMouse();devicePreferences.edit().putBoolean("relativeMouse",relative).apply();video.setRelative(relative);controls.setRelative(relative);}
             public void displayResolution(RemoteDisplayResolutions.Mode mode){updateDisplayResolution(mode);}
             public void videoSettings(int field,int value){
                 RemoteVideoSettings.Values old=MainActivity.this.videoSettings.selection;
                 updateVideoSettings(new RemoteVideoSettings.Values(old.quality,field==1?value:old.frameRate,
                         field==2?value:old.preference,field==0?value:old.bitrateMbps));
             }
-        });controls.setHostPlatform(hostPlatform);controls.setDisplays(displays,selectedDisplay);controls.setRelative(preferences.getBoolean("relativeMouse",true));controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);root.addView(controls,new LinearLayout.LayoutParams(-1,-1));getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });controls.setHostPlatform(hostPlatform);controls.setDisplays(displays,selectedDisplay);controls.setRelative(relativeMouse());controls.setMuted(muted);controls.videoSettings(videoSettings);controls.displayResolutions(displayResolutions,selectedDisplay);root.addView(controls,new LinearLayout.LayoutParams(-1,-1));getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         controls.attachGamePad(session,video);
         controls.refreshTouchCapability();
         controls.setImePolicyListener(allowIme->setSessionImeBlocked(!allowIme));
@@ -801,6 +848,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         resetVideoSettings();
         previewCapture=null;previewCopying=false;
         if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
+        lastDiagnostic = session == null || reason.isEmpty() ? "" : session.diagnosticSummary();
         if(session!=null){releaseKeys();session.close();session=null;}
         if(!foreground)stopSignaling();
         pendingPassword="";remoteClipboard="";hostPlatform="";displays=new JSONArray();ready=false;video=null;controls=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);setSessionImeBlocked(false);
@@ -1143,6 +1191,11 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         else if(connected){label=L10n.tr("自建信令已连接");tint=GREEN;background=ACCENT_SOFT;stroke=ACCENT_BORDER;}
         else{label=signalState==0?L10n.tr("正在连接服务器…"):signalState==4?L10n.tr("正在重连服务器…"):L10n.tr("未连接服务器 · 点击重试");tint=0xFFFBBF24;background=0xFF2B2216;stroke=0xFF5C4420;}
         if(signalBadge!=null){
+            if (connected && homeUi.light) {
+                tint=homeUi.accent;
+                background=homeUi.soft;
+                stroke=homeUi.border;
+            }
             signalBadge.setCompoundDrawablesRelative(null,null,null,null);
             signalBadge.setText((connected?"● ":"")+label);signalBadge.setTextColor(tint);signalBadge.setBackground(ui.outlined(background,stroke,18));signalBadge.setContentDescription(signalError.isEmpty()?label:signalError+L10n.tr("，点击重试"));
         }
@@ -1169,7 +1222,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(session==null||ready)return;ready=true;if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
         try{history.save(serverKey(),connectedRemote,connectedRemote,hostPlatform,rememberPassword,pendingPassword,session.verifiedKey);}catch(Exception error){toast(L10n.tr("密码保存失败，本次连接仍可使用"));}pendingPassword="";sessionScreen(preferences.getBoolean("autoLandscape",false));
         prepareBackgroundSession(false);
-        if(videoSettings.supported&&videoSettings.requestId==0)updateVideoSettings(videoSettings.selection);
+        if(videoSettings.supported&&videoSettings.requestId==0)updateVideoSettings(DevicePreferences.restore(devicePreferences, videoSettings));
     }
     @Override public void ended(String reason){
         if(session!=null)end(reason);
@@ -1244,6 +1297,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(message.optInt("type",-1)==5){JSONObject service=message.optJSONObject("service_status");remoteServiceAvailable=service!=null&&service.optBoolean("available",false);return;}
         if("deskhub_preview_status".equals(message.opt("type"))){
             if(ready&&videoSettings.receivePreview(message)){
+                DevicePreferences.remember(devicePreferences, videoSettings);
                 cancelVideoSettingsTimeout();
                 if(controls!=null)controls.videoSettings(videoSettings);
             }
@@ -1252,6 +1306,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(message.optInt("type",-1)==12){
             if(!ready||videoSettings.bitrateSupported)return;
             videoSettings.receive(message);
+            DevicePreferences.remember(devicePreferences, videoSettings);
             if(!videoSettings.pending)cancelVideoSettingsTimeout();
             if(controls!=null)controls.videoSettings(videoSettings);
             return;
@@ -1270,7 +1325,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             if(!videoSettings.supported)cancelVideoSettingsTimeout();
             if(controls!=null)controls.videoSettings(videoSettings);
             if(videoSettings.supported&&(!wasSupported||hadBitrate!=videoSettings.bitrateSupported))
-                updateVideoSettings(videoSettings.selection);
+                updateVideoSettings(DevicePreferences.restore(devicePreferences, videoSettings));
         }
     }
     private void dismissPrivacyUnlockDialog() {
@@ -1278,7 +1333,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     @Override public void privacyChanged() {
         if (controls != null && session != null) controls.privacyScreen(session.privacyScreen);
-        if (!ready || session == null || !session.privacyScreen.unlockNotice) {
+        if (!ready || session == null || session.viewOnly || !session.privacyScreen.unlockNotice) {
             dismissPrivacyUnlockDialog(); return;
         }
         if (!foreground || isFinishing()) return;
@@ -1336,6 +1391,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (session != null && session.viewOnly) return super.dispatchKeyEvent(event);
         int keyCode = event.getKeyCode();
         if (keyCode == KeyEvent.KEYCODE_BACK && isPhysicalKeyboard(event) &&
             ready && session != null && privacyUnlockDialog == null && hasWindowFocus()) {
@@ -1494,6 +1550,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             signalingServer=serverKey();localIdentity=retained.identity;signalState=retained.signalState;
         }
         connectedRemote=retained.remote;
+        devicePreferences=DevicePreferences.open(this, serverKey(), connectedRemote);
         hostPlatform=retained.platform;displays=retained.displays;muted=retained.muted;selectedDisplay=retained.selectedDisplay;
         remoteServiceAvailable=retained.remoteServiceAvailable;remoteClipboard=retained.clipboard;receivedFile=retained.receivedFile;
         videoSettings=retained.videoSettings;displayResolutions=retained.displayResolutions;ready=true;retained.attach(this);

@@ -15,6 +15,7 @@
 
 #ifdef _WIN32
 #include <cstdio>
+#include <nlohmann/json.hpp>
 
 #include "platform/windows/autostart_task.h"
 #include "platform/windows/executable_path.h"
@@ -86,6 +87,7 @@ void PrintServiceCliUsage() {
       << "  --service-sas        Ask the service to send Secure Attention "
          "Sequence\n"
       << "  --service-ping       Ping the service over named pipe IPC\n"
+      << "  --service-check      Check unattended service, host version and signaling\n"
       << "  --service-status     Query service runtime status\n"
       << "  --service-help       Show this help\n";
   std::cout
@@ -116,6 +118,7 @@ bool IsServiceCliCommand(const char* arg) {
          std::strcmp(arg, "--service-stop") == 0 ||
          std::strcmp(arg, "--service-sas") == 0 ||
          std::strcmp(arg, "--service-ping") == 0 ||
+         std::strcmp(arg, "--service-check") == 0 ||
          std::strcmp(arg, "--service-status") == 0 ||
          std::strcmp(arg, "--service-help") == 0;
 }
@@ -229,6 +232,31 @@ int HandleServiceCliCommand(const std::string& command) {
   if (command == "--service-ping") {
     std::cout << nexview::QueryNexViewService("ping") << std::endl;
     return 0;
+  }
+
+  if (command == "--service-check") {
+    // Do not expose the private heartbeat or its credentials.
+    const auto probe = [](const char* request) {
+      return nlohmann::json::parse(nexview::QueryNexViewService(request, 500), nullptr, false);
+    };
+    int result = 1;
+    const auto deadline = GetTickCount64() + 12000;
+    do {
+      const auto ping = probe("ping");
+      result = 1;
+      if (ping.is_object() && ping.value("reply", "") == "pong") {
+        if (ping.value("version", "") != NEXVIEW_VERSION) return 2;
+        const auto host = probe("host-presence");
+        result = 3;
+        if (host.is_object() && host.value("ok", false)) {
+          if (host.value("version", "") != NEXVIEW_VERSION) return 2;
+          if (host.value("online", false)) return 0;
+          result = 4;
+        }
+      }
+      Sleep(250);
+    } while (GetTickCount64() < deadline);
+    return result;
   }
 
   if (command == "--service-status") {

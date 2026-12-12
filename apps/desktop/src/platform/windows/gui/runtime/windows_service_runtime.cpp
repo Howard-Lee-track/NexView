@@ -304,10 +304,18 @@ void GuiRuntime::HandleWindowsServiceIntegration() {
   }
 
   PublishWindowsInputStage();
-  RemoteAction remote_action =
-      BuildWindowsServiceStatusAction(broadcast_status);
-  std::string msg = remote_action.to_json();
-  for (const auto& id : ConnectedControllers()) {
+  const auto controllers = ConnectedControllers();
+  if (controllers.empty()) return;
+  // Preserve heartbeat cadence, including immediately after reconnect.
+  if (service_status_payload_.empty() ||
+      service_status_available_ != broadcast_status.available ||
+      service_status_stage_ != broadcast_status.interactive_stage) {
+    service_status_payload_ = BuildWindowsServiceStatusAction(broadcast_status).to_json();
+    service_status_available_ = broadcast_status.available;
+    service_status_stage_ = broadcast_status.interactive_stage;
+  }
+  const auto& msg = service_status_payload_;
+  for (const auto& id : controllers) {
     if (managed_host_frontend_ && id.rfind("lan/", 0) != 0) continue;
     const int ret = SendControllerData(id, msg.data(), msg.size(),
                                        control_data_label_.c_str());

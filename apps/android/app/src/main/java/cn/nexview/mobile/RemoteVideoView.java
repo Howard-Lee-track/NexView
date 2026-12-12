@@ -202,7 +202,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             }
             return true;
         });
-        setContentDescription(L10n.tr("远程桌面：轻触点击，拖动移动，长按右键，双指捏合缩放，放大后双指拖动画面，原始比例下双指上下滑动滚动"));
+        setContentDescription(L10n.tr("远程桌面：轻触点击，拖动移动，长按右键，双指捏合缩放，放大后三指平移，双指上下滚动"));
     }
     void videoSize(int width, int height) {
         if (width <= 0 || height <= 0) return;
@@ -266,7 +266,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         return relative && !isMouse(event);
     }
     private boolean point(MotionEvent e) {
-        if (gameMode) return false;
+        if (gameMode || session.viewOnly) return false;
         boolean touchpad = usesRelativeMotion(e);
         float px=e.getX(),py=e.getY();
         if (!touchpad && !viewport.contains(px,py)) return false;
@@ -292,7 +292,9 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     }
     private void click(int down, int up) { mouseInput.click(down,up); }
     private boolean isMouse(MotionEvent event) {
-        return event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE ||
+        // Some tablet firmware labels wheel packets as touchpad/finger events.
+        return event.getActionMasked() == MotionEvent.ACTION_SCROLL ||
+            event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE ||
             event.isFromSource(android.view.InputDevice.SOURCE_MOUSE);
     }
 
@@ -331,6 +333,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     }
 
     private boolean hardwareMouse(MotionEvent event) {
+        if (session.viewOnly) return true;
         if (gameMode || !hasWindowFocus()) return false;
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_HOVER_EXIT) return true;
@@ -358,7 +361,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             point(event);
             return true;
         }
-        boolean inside = point(event);
+        boolean inside = action == MotionEvent.ACTION_SCROLL ? viewport.contains(event.getX(), event.getY()) : point(event);
         if (action == MotionEvent.ACTION_SCROLL && inside) {
             wheelX += event.getAxisValue(MotionEvent.AXIS_HSCROLL);
             wheelY += event.getAxisValue(MotionEvent.AXIS_VSCROLL);
@@ -429,10 +432,12 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         }
         return true;
     }
+    private boolean panWithThree;
     private void updateTwoFingers(MotionEvent event) {
         int action = event.getActionMasked();
         int lifted = action == MotionEvent.ACTION_POINTER_UP ? event.getActionIndex() : -1;
         int count = event.getPointerCount() - (lifted >= 0 ? 1 : 0);
+        panWithThree = count >= 3;
         float focusX = 0, focusY = 0;
         for (int i = 0; i < event.getPointerCount(); i++) {
             if (i == lifted) continue;
@@ -453,7 +458,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         } else {
             // A change of contacts establishes a new baseline without moving the image.
             pinchSpan = span;
-            pinching = pinching && count >= 2 && canMoveViewport;
+            pinching = false;
             viewportPanActive = viewport.isZoomed() && viewport.contains(focusX, focusY);
             scrollY = focusY;
         }
@@ -462,12 +467,12 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     }
     private void moveTwoFingers(float focusX, float focusY, float span) {
         // Accumulate small span changes until the pinch threshold is crossed.
-        if (Math.abs(span - pinchSpan) >= pinchSlop) pinching = true;
+        if (!panWithThree && Math.abs(span - pinchSpan) >= pinchSlop) pinching = true;
         if (pinching) {
             viewport.zoomBy(span / pinchSpan, twoFingerX, twoFingerY);
             pinchSpan = span;
         }
-        if (pinching || viewport.isZoomed()) {
+        if (pinching || (viewport.isZoomed() && (session.viewOnly || panWithThree))) {
             // Pinches can start in the letterbox. A pan alone starts over the image.
             if (pinching || viewportPanActive || viewport.contains(focusX, focusY)) {
                 viewportPanActive = true;

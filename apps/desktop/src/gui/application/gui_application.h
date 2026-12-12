@@ -142,7 +142,7 @@ private:
   void StartPortableWindowsServiceInstall();
   void JoinPortableWindowsServiceInstallThread();
 #endif
-  void ConnectFromUi(const std::string &remote_id);
+  void ConnectFromUi(const std::string &remote_id, bool view_only = false);
   void DisconnectSession(const std::string &remote_id);
   void CloseDisconnectedSessions();
   void ResetPointerMotion();

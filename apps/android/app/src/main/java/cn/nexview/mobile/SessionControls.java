@@ -31,17 +31,17 @@ final class SessionControls extends FrameLayout {
         default void togglePrivacy() { }
     }
 
-    private static final int GLASS_PANEL_BG = 0x520C121C;     // ~32% translucent dark glass
-    private static final int GLASS_BAR_BG = 0x940E141C;       // ~58% translucent bottom bar
-    private static final int GLASS_CAPSULE_BG = 0x8A0E141C;   // ~54% translucent collapsed capsule
-    private static final int GLASS_BORDER = 0x7AFFFFFF;
+    private static final int GLASS_PANEL_BG = 0xF5101F31;
+    private static final int GLASS_BAR_BG = 0xEC0E1C2F;
+    private static final int GLASS_CAPSULE_BG = 0xDB0E1C2F;
+    private static final int GLASS_BORDER = 0x332D5165;
     private static final int GLASS_ITEM_BG = 0x450E141C;
-    private static final int GLASS_ACTIVE_BLUE = 0xD63494FF;
-    private static final int GLASS_DIVIDER = 0x55FFFFFF;
+    private static final int GLASS_ACTIVE_BLUE = 0xED16796F;
+    private static final int GLASS_DIVIDER = 0x32FFFFFF;
     private static final int TEXT_PRIMARY = 0xF8FFFFFF;
     private static final int TEXT_SECONDARY = 0xDCE1ECFA;
     private static final int TEXT_DANGER = 0xFFFF9892;
-    private static final int NET_GOOD = 0xFF3EE88E;
+    private static final int NET_GOOD = 0xFF79E7D3;
     private static final int NET_WARN = 0xFFFFC54D;
     private static final int NET_BAD = 0xFFFF6B6B;
 
@@ -135,6 +135,7 @@ final class SessionControls extends FrameLayout {
 
     private boolean muted, relative = true, secureAttentionVisible;
     private NativeSession gameSession;
+    private boolean viewOnly;
     private RemoteVideoView gameVideo;
     private GamePadView gamePad;
     private boolean gameActive;
@@ -145,8 +146,9 @@ final class SessionControls extends FrameLayout {
         this.ui = ui;
         this.actions = actions;
         this.preferences = preferences;
-        mouseVisible = preferences.getBoolean("virtualMouse", true);
-        liveNetworkVisible = preferences.getBoolean("liveNetwork", true);
+        SharedPreferences defaults = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        mouseVisible = preferences.getBoolean("virtualMouse", defaults.getBoolean("virtualMouse", true));
+        liveNetworkVisible = preferences.getBoolean("liveNetwork", defaults.getBoolean("liveNetwork", true));
         setMotionEventSplittingEnabled(true);
 
         // Full-screen video area (never squeezed by floating menus)
@@ -179,7 +181,7 @@ final class SessionControls extends FrameLayout {
         // Privacy warning banner (only visible when remote reports privacy warning)
         privacyNotice = ui.row();
         GradientDrawable noticeBg = ui.background(0xCC292D32, 14);
-        noticeBg.setStroke(ui.dp(1), 0x55FFFFFF);
+        noticeBg.setStroke(ui.dp(1), 0x32FFFFFF);
         privacyNotice.setBackground(noticeBg);
         privacyNotice.setGravity(Gravity.CENTER_VERTICAL);
         privacyNotice.setPadding(ui.dp(14), 0, ui.dp(4), 0);
@@ -449,6 +451,12 @@ final class SessionControls extends FrameLayout {
 
     void attachGamePad(NativeSession session, RemoteVideoView video) {
         gameSession = session;
+        viewOnly = session.viewOnly;
+        if (session.viewOnly) {
+            keyboardTab.setVisibility(GONE);
+            controlsTab.setVisibility(GONE);
+            primaryBar.addView(glassText("仅观看", 14, true, NET_GOOD), 0);
+        }
         gameVideo = video;
         video.setStreamFrameRate(settings.applied.frameRate);
     }
@@ -463,8 +471,8 @@ final class SessionControls extends FrameLayout {
 
     void refreshTouchCapability() {
         if (gameVideo == null) return;
-        boolean useTouch = gameSession != null && gameSession.supportsNativeTouch()
-                && preferences.getBoolean("nativeTouch", false);
+        boolean useTouch = gameSession != null && !viewOnly && gameSession.supportsNativeTouch()
+                && preferences.getBoolean("nativeTouch", getContext().getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("nativeTouch", false));
         if (gameVideo.nativeTouchEnabled() != useTouch) gameVideo.setNativeTouch(useTouch);
         positionMouse();
         if (menu != null && "controls".equals(menuPage)) openMenu("controls");
@@ -512,7 +520,7 @@ final class SessionControls extends FrameLayout {
 
     private void positionMouse() {
         if (mouseBar == null || gameVideo == null) return;
-        boolean visible = !gameActive && !gameVideo.nativeTouchEnabled() && mouseVisible
+        boolean visible = !viewOnly && !gameActive && !gameVideo.nativeTouchEnabled() && mouseVisible
                 && waiting.getVisibility() == GONE;
         if (!visible && mouseDock.getVisibility() == VISIBLE) cancelMouseInput();
         mouseDock.setVisibility(visible ? VISIBLE : GONE);
@@ -804,7 +812,7 @@ final class SessionControls extends FrameLayout {
         });
         addSwitchRow(body, L10n.tr("远端声音"), soundSwitch);
 
-        if (privacy.desktopAvailable) {
+        if (privacy.desktopAvailable && !viewOnly) {
             privacySwitch = new GlassSwitch(getContext(), ui, L10n.tr("被控端隐私屏"), false, checked -> actions.togglePrivacy());
             privacyRow = addSwitchRow(body, L10n.tr("被控端隐私屏"), privacySwitch);
             privacyLabel = (TextView) ((LinearLayout) privacyRow).getChildAt(0);
@@ -828,6 +836,7 @@ final class SessionControls extends FrameLayout {
         dlp.bottomMargin = ui.dp(8);
         body.addView(divider, dlp);
 
+        if (viewOnly) return;
         addActionRow(body, L10n.tr("发送文件"), () -> {
             closeMenu();
             actions.sendFile();
@@ -907,7 +916,7 @@ final class SessionControls extends FrameLayout {
 
     private GradientDrawable glassItemDrawable(boolean selected) {
         GradientDrawable shape = ui.background(selected ? GLASS_ACTIVE_BLUE : GLASS_ITEM_BG, 10);
-        shape.setStroke(ui.dp(1), selected ? 0xB892CCFF : 0x55FFFFFF);
+        shape.setStroke(ui.dp(1), selected ? 0xB892CCFF : 0x32FFFFFF);
         return shape;
     }
 
@@ -978,7 +987,7 @@ final class SessionControls extends FrameLayout {
     private void renderResolutions() {
         if (resolutionButton == null) return;
         RemoteDisplayResolutions.Display display = resolutions.display(resolutionDisplay);
-        boolean enabled = display != null && !display.modes.isEmpty() && !resolutions.pending;
+        boolean enabled = !viewOnly && display != null && !display.modes.isEmpty() && !resolutions.pending;
         String text = display == null ? L10n.tr("不支持")
                 : display.current.label() + (resolutionListExpanded ? " ^" : " v");
         resolutionButton.setText(text);
@@ -1183,9 +1192,9 @@ final class SessionControls extends FrameLayout {
         body.addView(divider, dlp);
 
         String[] titles = {
-            L10n.tr("帧率"), L10n.tr("分辨率"), L10n.tr("画面延时"), L10n.tr("连接延时（RTT）"),
+            "目标 / 解码 / 显示", L10n.tr("分辨率"), L10n.tr("画面延时"), L10n.tr("连接延时（RTT）"),
             L10n.tr("连接方式"), L10n.tr("本端地址"), L10n.tr("对端地址"),
-            L10n.tr("媒体加密"), L10n.tr("被控端编码器"), L10n.tr("控制端解码器")
+            L10n.tr("媒体加密"), L10n.tr("被控端编码器"), L10n.tr("控制端解码器"), "首帧耗时"
         };
         networkDetails = new TextView[titles.length];
         for (int i = 0; i < titles.length; i++) {
@@ -1228,6 +1237,13 @@ final class SessionControls extends FrameLayout {
             if (i > 0) layout.topMargin = ui.dp(6);
             body.addView(row, layout);
         }
+        addActionRow(body, "复制诊断摘要", () -> {
+            if (gameSession == null) return;
+            android.content.ClipboardManager manager = getContext().getSystemService(android.content.ClipboardManager.class);
+            manager.setPrimaryClip(android.content.ClipData.newPlainText("NexView",
+                    gameSession.diagnosticSummary() + " · 目标 " + settings.applied.frameRate + " FPS"));
+            android.widget.Toast.makeText(getContext(), "已复制诊断摘要", android.widget.Toast.LENGTH_SHORT).show();
+        });
         renderNetwork();
     }
 
@@ -1274,14 +1290,15 @@ final class SessionControls extends FrameLayout {
         String mode = network.mode();
         if (direct) mode += endpointsExpanded ? " v" : " >";
         String[] values = {
-            network.fps + " FPS", network.resolution(),
+            settings.applied.frameRate + " / " + network.decodeRate() + " / " + network.fps, network.resolution(),
             RemoteNetworkStatistics.latency(network.latency),
             RemoteNetworkStatistics.latency(network.rtt),
             mode, direct ? network.report.localEndpoint : "",
             direct ? network.report.remoteEndpoint : "",
             network.report == null ? "—" : network.report.srtp ? L10n.tr("SRTP 已启用") : L10n.tr("未启用"),
             network.remoteEncoder.isEmpty() ? "—" : network.remoteEncoder,
-            network.localDecoder.isEmpty() ? "—" : network.localDecoder
+            network.localDecoder.isEmpty() ? "—" : network.localDecoder,
+            gameSession == null ? "—" : gameSession.diagnostics.firstFrameTime()
         };
         for (int i = LOCAL_ENDPOINT; i <= REMOTE_ENDPOINT; i++) {
             ((View) networkDetails[i].getParent()).setVisibility(endpointsExpanded ? VISIBLE : GONE);

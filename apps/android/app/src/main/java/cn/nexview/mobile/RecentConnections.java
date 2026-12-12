@@ -149,6 +149,7 @@ final class RecentConnections {
             JSONObject dropped = old.optJSONObject(i);
             if (dropped != null && find(result, dropped.optString("id")) == null) {
                 removeBound(server, dropped);
+                DevicePreferences.open(context, server, dropped.optString("id")).edit().clear().apply();
                 RemotePreviewStore.get(context).remove(server, dropped.optString("id"));
             }
         }
@@ -168,6 +169,7 @@ final class RecentConnections {
         if(!preferences.edit().putString(key(server),result.toString()).commit())return;
         JSONObject removed=find(old,id);if(removed!=null)removeBound(server,removed);
         secrets.remove(credential(server,id));
+        DevicePreferences.open(context, server, id).edit().clear().apply();
         RemotePreviewStore.get(context).remove(server,id);
     }
 }

@@ -77,6 +77,7 @@ struct Session {
   ANativeWindow* window = nullptr;
   uint32_t width = 0, height = 0;
   uint64_t frame_id = 0;
+  std::atomic<uint64_t> decoded_frames{0};
   std::optional<VideoPicture> surface_picture;
   void DetachDecoderSurface() {
     if (surface_picture) surface_picture->RenderSurface(nullptr);
@@ -216,7 +217,9 @@ void Network(const char* id, size_t size, MiniRtcTraversalMode mode,
   if (!ctx->controller && mode == MiniRtcTraversalUnknown && id && size) {
     ctx->owner->Event(3, id, size);
   } else if (ctx->controller && stats) {
-    ctx->owner->Event(7, android_controller::NetworkReport(*stats, mode));
+    auto report = android_controller::NetworkReport(*stats, mode);
+    report["decodedFrames"] = ctx->owner->decoded_frames.load(std::memory_order_relaxed);
+    ctx->owner->Event(7, report);
   }
 }
 void Data(const char* data, size_t size, const char*, size_t,
@@ -283,6 +286,7 @@ void Video(const MiniRtcVideoFrame* frame, const char*, size_t,
   const auto generation = s->video_generation.load();
   if (!ctx->controller || s->stopping || !s->surface_ready || !frame || !stream ||
       std::string(stream, stream_size) != MakeDisplayStreamId(s->display.load())) return;
+  s->decoded_frames.fetch_add(1, std::memory_order_relaxed);
   auto picture = VideoPicture::RetainOrCopy(*frame, generation);
   if (picture) s->renderer.Submit(std::move(*picture));
 }
@@ -316,7 +320,9 @@ void RenderVideo(Session* s, VideoPicture picture) {
   const auto now = MiniRtcGetSystemTimeMicros(s->controller);
   const double latency = android_controller::VideoLatencyMilliseconds(
       picture.captured_us, picture.received_us, now);
-  Environment scope;
+  // Only LatestFrameWorker calls RenderVideo. Reuse its JNI attachment
+  // until the worker exits, before Session releases the global reference.
+  thread_local Environment scope;
   if (scope.env) {
     scope.env->CallVoidMethod(s->owner, s->frame_method, static_cast<jlong>(++s->frame_id), latency, static_cast<jint>(w), static_cast<jint>(h));
     if (scope.env->ExceptionCheck()) scope.env->ExceptionClear();
@@ -695,6 +701,11 @@ extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nClipboard)(
   const auto id = s->remote.find(':') == std::string::npos ? s->remote : s->direct.RemotePeerId();
   return !id.empty() && MiniRtcSendReliableDataFrameToPeer(
       s->controller, bytes.data(), bytes.size(), kClipboardStream, id.data(), id.size()) == 0;
+}
+extern "C" JNIEXPORT void JNICALL JNI_METHOD(nRequestKeyFrame)(JNIEnv*, jclass, jlong handle) {
+  auto* s = From(handle);
+  if (s && !s->stopping && s->controller && s->surface_ready)
+    MiniRtcRequestVideoKeyFrame(s->controller, MakeDisplayStreamId(s->display.load()).c_str());
 }
 extern "C" JNIEXPORT void JNICALL JNI_METHOD(nSurface)(JNIEnv* env, jclass, jlong handle, jobject surface) {
   if (auto* s = From(handle)) {

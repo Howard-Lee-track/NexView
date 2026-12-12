@@ -136,7 +136,7 @@ int ConfigCenter::Load() {
 
   language_ = LanguageFromSetting(
       ini_->GetLongValue(section_, "language", LanguageSettingValue(language_)));
-  daylight_theme_ = ini_->GetBoolValue(section_, "daylight_theme", false);
+  daylight_theme_ = ini_->GetBoolValue(section_, "daylight_theme", true);
 
   enable_ip_direct_ = ini_->GetBoolValue(section_, "enable_ip_direct", true);
   connection_mode_ =

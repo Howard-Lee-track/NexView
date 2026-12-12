@@ -14,7 +14,7 @@ export global WorkbenchStyle {
     out property <color> muted: Appearance.muted;
     out property <color> subtle: Appearance.subtle;
     out property <color> accent: Appearance.accent-ink;
-    out property <color> accent-text: #07131d;
+    out property <color> accent-text: Appearance.daylight ? white : #07131d;
     out property <color> accent-soft: Appearance.selected;
     out property <color> accent-border: Appearance.accent-outline;
     out property <color> success: Appearance.accent-ink;
@@ -67,7 +67,8 @@ export component WorkbenchButton inherits FlatSurface {
             ? (touch.pressed ? Appearance.accent-fill-pressed : touch.has-hover || root.show-focus ? Appearance.accent-fill : WorkbenchStyle.accent-soft)
             : (touch.pressed ? ButtonStyle.pressed : touch.has-hover ? ButtonStyle.hover : ButtonStyle.surface))
         : root.primary
-        ? (touch.pressed ? Appearance.accent-fill-pressed : touch.has-hover ? Appearance.accent-fill-hover : Appearance.accent-fill)
+        ? (Appearance.daylight ? (touch.has-hover ? #075c56 : #006c63)
+            : touch.pressed ? Appearance.accent-fill-pressed : touch.has-hover ? Appearance.accent-fill-hover : Appearance.accent-fill)
         : (touch.pressed ? root.pressed-background : touch.has-hover ? root.hover-background : root.quiet ? transparent : root.normal-background);
     opacity: root.enabled ? 1 : 0.45;
     animate background, outline-color { duration: 120ms; }

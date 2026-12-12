@@ -124,6 +124,7 @@ bool WriteUnattendedStatus(const std::string& identity, bool online,
   nlohmann::json status = {
       {"online", online},
       {"mode", "service"},
+      {"version", NEXVIEW_VERSION},
       {"process_id", GetCurrentProcessId()},
       {"session_id", session_id},
       {"updated_at", std::time(nullptr)},
@@ -187,9 +188,10 @@ std::string ReadUnattendedHostPresence() {
   nlohmann::json diagnostic;
   const auto saved = ReadHostHeartbeat(diagnostic);
   if (!IsLiveHostHeartbeat(saved)) return R"({"ok":false,"error":"host_status_pending"})";
-  // The private heartbeat also contains connection credentials. Only these two
+  // The private heartbeat also contains connection credentials. Only these public
   // fields describe the host to a frontend outside its interactive session.
   return nlohmann::json{{"ok", true}, {"online", saved["online"]},
+                        {"version", saved.value("version", std::string{})},
                         {"session_id", saved["session_id"]}}.dump();
 }
 

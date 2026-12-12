@@ -54,6 +54,17 @@ final class NativeSession implements AutoCloseable {
     private final RemoteResolutionStore resolutionStore;
     private final String host, scope;
     private final boolean direct;
+    final SessionDiagnostics diagnostics;
+    boolean viewOnly;
+    boolean initiallyMuted;
+
+    String diagnosticSummary() {
+        RemoteNetworkStatistics.Snapshot stats = networkStatistics.snapshot(RemoteNetworkStatistics.now());
+        return "NexView " + BuildConfig.VERSION_NAME + " · Android · "
+                + diagnostics.summary(android.os.SystemClock.elapsedRealtime())
+                + " · " + stats.mode() + " · RTT " + RemoteNetworkStatistics.latency(stats.rtt)
+                + " · 解码/显示 " + stats.decodeRate() + "/" + stats.fps + " FPS";
+    }
     private final String remote;
     private String password, identity = "";
     String expectedKey = "", verifiedKey = "";
@@ -85,6 +96,16 @@ final class NativeSession implements AutoCloseable {
         if(closed)return;
         privacyScreen.tick(android.os.SystemClock.elapsedRealtime());
         listener.privacyChanged();
+        if (videoFrameCounter == 0) execute(() -> {
+            if (connected && surface != null && surface.isValid() && videoFrameCounter == 0
+                    && diagnostics.requestFrame(android.os.SystemClock.elapsedRealtime())) {
+                nRequestKeyFrame(handle);
+                ui(() -> {
+                    if (videoFrameCounter == 0)
+                        listener.controlFeedback("已连接，正在请求首帧…");
+                });
+            }
+        });
         listener.statistics(networkStatistics.snapshot(RemoteNetworkStatistics.now()));
         if(!closed)main.postDelayed(this,1000);
     }};
@@ -96,6 +117,7 @@ final class NativeSession implements AutoCloseable {
         timeout = () -> fail(remote.isEmpty() ? L10n.tr("服务器连接超时，请检查服务器地址和网络")
                 : L10n.tr("连接超时，请检查设备 ID、服务器及远端在线状态"));
         direct = remote.contains(":");
+        diagnostics = new SessionDiagnostics(android.os.SystemClock.elapsedRealtime(), direct);
         scope = host.toLowerCase(java.util.Locale.ROOT) + ":" + port;
         secrets = new SecretStore(this.context);
         resolutionStore = new RemoteResolutionStore(this.context);
@@ -206,6 +228,7 @@ final class NativeSession implements AutoCloseable {
     private void join(String deviceId) {
         if (handle == 0 || joining) return;
         joining = true;
+        if (!direct) diagnostics.checkingHost();
         if (!nConnect(handle, deviceId, remote, password, expectedKey, savedCredential)) fail(L10n.tr("无法发起远程连接"));
         password = "";
     }
@@ -221,7 +244,7 @@ final class NativeSession implements AutoCloseable {
                     } else if (!identity.startsWith(value + "@")) identity = value;
                     publishSignaling(); return;
                 }
-                if (type == 6) { ui(() -> listener.clipboard(value)); return; }
+                if (type == 6) { if (viewOnly) return; ui(() -> listener.clipboard(value)); return; }
                 JSONObject event = new JSONObject(value);
                 if (type == 1) {
                     int status = event.getInt("status");
@@ -240,12 +263,16 @@ final class NativeSession implements AutoCloseable {
                 } else if (type == 11 && !connected && remote.equals(event.optString("transmission_id"))) {
                     remoteUnresponsive = "REMOTE_UNRESPONSIVE".equals(event.optString("error_code"));
                     if (!remoteUnresponsive) {
+                        if ("checking".equals(event.optString("status"))) diagnostics.checkingHost();
+                        else diagnostics.negotiating();
                         String progress = "checking".equals(event.optString("status"))
                             ? L10n.tr("正在确认设备状态…") : L10n.tr("正在建立远程连接");
                         ui(() -> listener.status(progress));
                     }
                 } else if (type == 2) {
                     int status = event.getInt("status");
+                    if (status == 0 || status == 2) diagnostics.negotiating();
+                    if (status > 2) diagnostics.failed(status);
                     String detail = event.optString("detail");
                     if (direct && detail.startsWith("HostKeyChanged:")) {
                         ui(() -> { listener.hostKeyChanged(expectedKey,detail.substring(15)); close(); });
@@ -254,13 +281,12 @@ final class NativeSession implements AutoCloseable {
                     if (status == 1) {
                         if (connected) return; // Repeated transport readiness is the same desktop session.
                         verifiedKey = detail;
+                        diagnostics.connected(android.os.SystemClock.elapsedRealtime());
                         connected = true; main.removeCallbacks(timeout);
-                        nReady(handle, resolutionStore.load(host,port,remote).toString().getBytes(StandardCharsets.UTF_8),
+                        nReady(handle, (viewOnly ? new JSONArray() : resolutionStore.load(host,port,remote)).toString().getBytes(StandardCharsets.UTF_8),
                                 displayDeviceName(context).getBytes(StandardCharsets.UTF_8));
                         audio = new AudioPlayer();
-                        boolean muted = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-                                .getBoolean("remoteMuted", false);
-                        nControl(handle, 2, muted ? 0 : 1);
+                        nControl(handle, 2, initiallyMuted ? 0 : 1);
                         ui(() -> { listener.connected(); if(!closed){statisticsTick.run();fileTick.run();} });
                     } else if (status == 0 || status == 2) ui(() -> listener.status(L10n.tr("正在建立安全连接…")));
                     else if (status == 6) ui(() -> { listener.passwordRejected(); close(); });
@@ -322,7 +348,7 @@ final class NativeSession implements AutoCloseable {
         if (!closed && player != null) player.offer(pcm);
     }
     @SuppressWarnings("unused") private void onNativeVideoFrame(long id,double latency,int width,int height){
-        if(!closed){videoFrameCounter++;networkStatistics.frame(id,latency,width,height,RemoteNetworkStatistics.now());}
+        if(!closed){if (videoFrameCounter++ == 0) diagnostics.rendered(android.os.SystemClock.elapsedRealtime());networkStatistics.frame(id,latency,width,height,RemoteNetworkStatistics.now());}
     }
     long videoFrameCount(){return videoFrameCounter;}
     void videoSettings(RemoteVideoSettings.Values settings,long requestId,boolean bitrateSupported,boolean audio){
@@ -343,7 +369,7 @@ final class NativeSession implements AutoCloseable {
         });
     }
     void displayResolution(RemoteDisplayResolutions.Request request){
-        execute(()->{if(!connected||!nDisplayResolution(handle,request.displayId,request.displayKey,request.mode.width,request.mode.height,request.id))ui(()->listener.displayResolutionFailed(request.id));});
+        execute(()->{if(viewOnly||!connected||!nDisplayResolution(handle,request.displayId,request.displayKey,request.mode.width,request.mode.height,request.id))ui(()->listener.displayResolutionFailed(request.id));});
     }
     void rememberDisplayResolution(RemoteDisplayResolutions.Display display){
         if(!closed&&connected)resolutionStore.remember(host,port,remote,display);
@@ -365,27 +391,27 @@ final class NativeSession implements AutoCloseable {
         });
     }
     void surface(Surface value) { execute(() -> { surface = value; if (handle != 0) nSurface(handle, value); }); }
-    void pointer(float x, float y, int flag, int wheel) { execute(() -> { if (connected) nPointer(handle, x, y, flag, wheel); }); }
+    void pointer(float x, float y, int flag, int wheel) { execute(() -> { if (!viewOnly && connected) nPointer(handle, x, y, flag, wheel); }); }
     void pointerRelative(int flag, float dx, float dy, int wheel) {
         execute(() -> {
-            if (connected && supportsRelativeMouse) nPointerRelative(handle, flag, dx, dy, wheel);
+            if (!viewOnly && connected && supportsRelativeMouse) nPointerRelative(handle, flag, dx, dy, wheel);
         });
     }
     static native String gameLayout(byte[] request);
     boolean supportsNativeTouch() { return supportsNativeTouch; }
     void touch(float[] points) {
-        execute(() -> { if (connected && supportsNativeTouch) nTouch(handle, touchDisplay, points); });
+        execute(() -> { if (!viewOnly && connected && supportsNativeTouch) nTouch(handle, touchDisplay, points); });
     }
     boolean supportsRelativeMouse() { return supportsRelativeMouse; }
     void gameInput(int control, float x, float y, int binding) {
         execute(() -> {
-            if (connected && (control != 2 || supportsRelativeMouse))
+            if (!viewOnly && connected && (control != 2 || supportsRelativeMouse))
                 nGameInput(handle, control, x, y, binding, supportsRelativeMouse);
         });
     }
-    void key(int code, boolean down) { execute(() -> { if (connected) nKey(handle, code, down); }); }
+    void key(int code, boolean down) { execute(() -> { if (!viewOnly && connected) nKey(handle, code, down); }); }
     void chord(int code,int[] modifiers) {
-        if(closed||!connected)return;
+        if(viewOnly||closed||!connected)return;
         int[] keys=RemoteShortcuts.normalize(modifiers);
         execute(()->{
             if(!connected)return;
@@ -396,7 +422,7 @@ final class NativeSession implements AutoCloseable {
     boolean textEdit(int deletions,String text) {
         byte[] bytes=text.getBytes(StandardCharsets.UTF_8);
         boolean unicode=supportsTextInput;
-        if(closed||!connected||deletions<0||deletions>4096||bytes.length>16*1024||text.indexOf('\0')>=0)return false;
+        if(viewOnly||closed||!connected||deletions<0||deletions>4096||bytes.length>16*1024||text.indexOf('\0')>=0)return false;
         if(!unicode)for(char ch:text.toCharArray())if(KeyMap.ascii(ch)==0)return false;
         // Validate the entire edit before deleting anything. One RTC task preserves order.
         execute(()->{
@@ -425,7 +451,7 @@ final class NativeSession implements AutoCloseable {
     void lockPrivacy() { sendPrivacy(true); }
     void togglePrivacy() { sendPrivacy(false); }
     private void sendPrivacy(boolean lock) {
-        if(closed||!connected)return;
+        if(viewOnly||closed||!connected)return;
         boolean enable=!privacyScreen.active();
         long request=privacyScreen.begin(android.os.SystemClock.elapsedRealtime(),lock);
         if(request<0)return;
@@ -435,16 +461,18 @@ final class NativeSession implements AutoCloseable {
         });});
     }
     void sendClipboard(byte[] bytes) {
+        if (viewOnly) return;
         execute(() -> {
             boolean sent = connected && nClipboard(handle, bytes);
             ui(() -> listener.controlFeedback(sent ? L10n.tr("已发送，请在远端粘贴") : L10n.tr("指令发送失败，请重试")));
         });
     }
-    void secureAttention(){execute(()->{
+    void secureAttention(){if(viewOnly)return;execute(()->{
         boolean sent=connected&&nSecureAttention(handle);
         ui(()->listener.controlFeedback(sent?L10n.tr("已发送 Ctrl+Alt+Del"):L10n.tr("指令发送失败，请重试")));
     });}
     void sendFile(android.net.Uri uri){
+        if (viewOnly) return;
         if(closed)return;
         if(sendingFile){listener.controlFeedback(L10n.tr("请等待当前文件发送完成"));return;}
         sendingFile=true;listener.fileTransfer(L10n.tr("正在读取所选文件…"),0,true,null);
@@ -516,6 +544,7 @@ final class NativeSession implements AutoCloseable {
     private static native void nFileDirectory(long handle,String directory);
     private static native boolean nSendFile(long handle,String path,byte[] name);
     private static native boolean nPumpFiles(long handle);
+    private static native void nRequestKeyFrame(long handle);
     private static native void nSurface(long handle, Surface surface);
     private static native void nVerifySignaling(long handle);
     private static native void nDestroy(long handle);

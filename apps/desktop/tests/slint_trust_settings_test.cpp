@@ -52,6 +52,28 @@ bool VerifyTrustSetting(RenderTestPlatform& platform) {
                "The trust switch must also enable directly after the host confirms");
 }
 
+bool VerifyWatch(RenderTestPlatform& platform) {
+  auto main = nexview::ui::MainWindow::create();
+  main->window().set_size(slint::LogicalSize({900, 560}));
+  main->set_remote_id_input("123 456 789");
+  int watch = 0, control = 0;
+  main->on_watch_requested([&](slint::SharedString id) {
+    if (id == "123 456 789") ++watch;
+  });
+  main->on_connect_requested([&](slint::SharedString id) {
+    if (id == "123 456 789") ++control;
+  });
+  main->show();
+  auto& screen = *platform.adapter;
+  screen.Settle();
+  screen.Click(813, 242);
+  if (!Check(watch == 1 && control == 0 && main->get_start_view_only(),
+             "Watch must open a view-only connection")) return false;
+  screen.Click(650, 242);
+  return Check(watch == 1 && control == 1 && !main->get_start_view_only(),
+               "Normal connect must reset the view-only option");
+}
+
 bool VerifyAppearance(RenderTestPlatform& platform) {
   auto main = nexview::ui::MainWindow::create();
   main->window().set_size(slint::LogicalSize({900, 560}));
@@ -84,5 +106,6 @@ int main() {
   slint::platform::set_platform(std::move(platform));
   if (!VerifyTrustSetting(*backend)) return 1;
   if (!VerifyAppearance(*backend)) return 1;
+  if (!VerifyWatch(*backend)) return 1;
   std::cout << "Slint trust toggle and appearance passed.\n";
 }
