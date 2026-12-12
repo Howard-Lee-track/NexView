@@ -300,6 +300,7 @@ function setup_targets()
         set_default(false)
         add_packages("slint")
         add_deps("nexview_ui")
+        add_includedirs("apps/desktop/src/gui", "apps/desktop/src/gui/assets/localization")
         add_files("apps/desktop/tests/slint_trust_settings_test.cpp")
         add_rules("nexview.slint_runtime")
 

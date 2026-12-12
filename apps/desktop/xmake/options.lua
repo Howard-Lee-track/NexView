@@ -10,7 +10,7 @@ function setup_options_and_dependencies(enable_dependencies)
     option_end()
 
     option("NEXVIEW_VERSION")
-        set_default("1.1.0")
+        set_default("1.1.1")
         set_showmenu(true)
         set_description("Set NEXVIEW_VERSION for build")
     option_end()

@@ -10,6 +10,7 @@ export component GalleryMenuButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> opens-up: false;
     in property <bool> compact-trigger: false;
+    in property <bool> on-surface: false;
     in property <bool> compact-menu: false;
     in property <length> menu-width: 200px;
     in property <length> horizontal-padding: 12px;
@@ -90,14 +91,14 @@ export component GalleryMenuButton inherits Rectangle {
             horizontal-alignment: center; vertical-alignment: center;
         }
         if root.compact-trigger: FlatSurface {
-            background: more-touch.pressed || popup.is-open ? ControlStyle.selected : more-touch.has-hover ? ControlStyle.hover : #0b0f1ed0;
+            background: more-touch.pressed || popup.is-open ? ControlStyle.selected : more-touch.has-hover ? ControlStyle.hover : root.on-surface ? transparent : #0b0f1ed0;
             border-radius: UiRadius.menu;
-            outline-color: trigger-focus.has-focus ? UiSurface.focus : #334469;
+            outline-color: trigger-focus.has-focus ? UiSurface.focus : root.on-surface ? transparent : #334469;
             animate background, outline-color { duration: 120ms; }
             for dot in 3: Rectangle {
                 x: parent.width / 2 - 6px + dot * 5px;
                 y: (parent.height - self.height) / 2;
-                width: 2px; height: 2px; border-radius: 1px;
+                width: root.on-surface ? 3px : 2px; height: self.width; border-radius: 1.5px;
                 background: Appearance.secondary-text;
             }
             more-touch := TouchArea {

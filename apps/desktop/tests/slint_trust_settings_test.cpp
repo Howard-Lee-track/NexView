@@ -2,6 +2,9 @@
 #include "slint_render_test_platform.h"
 
 #include <iostream>
+#include <fstream>
+#include "ui/ui_localization.h"
+#include "../src/gui/assets/fonts/fa_solid_900.h"
 
 namespace {
 bool Check(bool value, const char* message) {
@@ -66,12 +69,74 @@ bool VerifyWatch(RenderTestPlatform& platform) {
   main->show();
   auto& screen = *platform.adapter;
   screen.Settle();
-  screen.Click(813, 242);
+  screen.Click(813, 233);
   if (!Check(watch == 1 && control == 0 && main->get_start_view_only(),
              "Watch must open a view-only connection")) return false;
-  screen.Click(650, 242);
+  screen.Click(650, 233);
   return Check(watch == 1 && control == 1 && !main->get_start_view_only(),
                "Normal connect must reset the view-only option");
+}
+
+// Capture the native component with synthetic data only, never a user's window.
+bool VerifyWorkbench(RenderTestPlatform& platform, bool roomy, bool lan, bool capture) {
+  auto main = nexview::ui::MainWindow::create();
+  auto& screen = *platform.adapter;
+  main->window().window_handle().register_font_from_data(fa_solid_900_ttf, fa_solid_900_ttf_len);
+  nexview::ui_localization::ApplyMainWindowStrings(main, 0);
+  main->set_roomy_workbench(roomy);
+  main->global<nexview::ui::Appearance>().set_daylight(true);
+  main->set_appearance_index(1);
+  main->set_current_version("1.1.1");
+  main->set_lan_mode(lan);
+  main->set_lan_listening(true);
+  auto addresses = std::make_shared<slint::VectorModel<slint::SharedString>>();
+  addresses->push_back("192.0.2.14");
+  main->set_lan_interfaces(addresses);
+  main->set_lan_interface_draft_index(0);
+  main->set_local_id("381 642 905");
+  main->set_local_password("sample");
+  main->set_lan_new_password("sample");
+  main->set_signal_connected(true);
+  main->set_self_hosted_enabled(true);
+  main->set_host_presence(nexview::ui::HostPresence::Online);
+  main->set_trusted_devices_only(true);
+  auto rows = std::make_shared<slint::VectorModel<nexview::ui::RecentConnection>>();
+  for (int i = 0; i < 2; ++i) {
+    nexview::ui::RecentConnection row{};
+    row.remote_id = i ? "859 630 248" : "216 830 475";
+    row.display_name = i ? "客厅主机" : "工作笔记本";
+    row.platform = "windows";
+    row.online = i == 0;
+    rows->push_back(row);
+  }
+  if (!lan) main->set_recent_connections(rows);
+  main->window().set_size(slint::LogicalSize({main->get_minimum_window_width(),
+                                               main->get_minimum_window_height()}));
+  main->show();
+  screen.Settle();
+  if (capture) {
+    std::ofstream pixels(std::string("workbench-") + (roomy ? "wide" : "compact") +
+                         (lan ? "-ip.rgb" : "-id.rgb"), std::ios::binary);
+    pixels.write(reinterpret_cast<const char*>(screen.pixels.data()), screen.pixels.size() * 3);
+    if (!pixels) return false;
+  }
+  int bright = 0;
+  const int left = roomy ? 248 : 228;
+  const int top = roomy ? 98 : 66;
+  for (int x = 20; x < 280; x += 2)
+    for (int y = 90; y < 195; y += 2)
+      if (screen.Light(left + x, top + y)) ++bright;
+  if (!Check(bright < 1200,
+             "The identity panel should have a dark background")) return false;
+  if (!Check(!main->get_password_visible(), "Access password must start masked")) return false;
+  if (!lan) {
+    int watch = 0;
+    main->set_remote_id_input("123 456 789");
+    main->on_watch_requested([&](auto){ ++watch; });
+    screen.Click(roomy ? 1040 : 813, roomy ? 265 : 233);
+    if (!Check(watch == 1, "Watch button is not reachable")) return false;
+  }
+  return true;
 }
 
 bool VerifyAppearance(RenderTestPlatform& platform) {
@@ -100,10 +165,15 @@ bool VerifyAppearance(RenderTestPlatform& platform) {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
   auto platform = std::make_unique<RenderTestPlatform>();
   auto* backend = platform.get();
   slint::platform::set_platform(std::move(platform));
+  for (bool roomy : {false, true}) {
+    for (bool lan : {false, true}) {
+      if (!VerifyWorkbench(*backend, roomy, lan, argc == 2 && std::string(argv[1]) == "--capture")) return 1;
+    }
+  }
   if (!VerifyTrustSetting(*backend)) return 1;
   if (!VerifyAppearance(*backend)) return 1;
   if (!VerifyWatch(*backend)) return 1;

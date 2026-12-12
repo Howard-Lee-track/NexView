@@ -6993,6 +6993,20 @@ void GuiApplication::RestoreWindowGeometry(bool before_show,
   auto& component = ui_->Window(gallery_window);
   auto& window = component->window();
   const auto current_size = window.size();
+  // Choose the workbench size once, before showing the window. Retain the
+  // compact size for smaller screens, including high DPI laptop displays.
+  if (before_show && !gallery_window) {
+    auto display = SDL_GetPrimaryDisplay();
+    if (placement.connection_position) {
+      const SDL_Point point{int(placement.connection_position->x), int(placement.connection_position->y)};
+      if (auto saved_display = SDL_GetDisplayForPoint(&point)) display = saved_display;
+    }
+    SDL_Rect usable{};
+    if (display && SDL_GetDisplayUsableBounds(display, &usable)) {
+      const float scale = std::max(1.f, SDL_GetDisplayContentScale(display));
+      component->set_roomy_workbench(usable.w >= 1160 * scale && usable.h >= 744 * scale);
+    }
+  }
   const bool wall_mode = gallery_window;
   const float compact_width = component->get_minimum_window_width();
   const float compact_height = component->get_minimum_window_height();

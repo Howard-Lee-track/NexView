@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="210" viewBox="0 0 420 210">
+<defs><clipPath id="round"><rect width="420" height="210" rx="16"/></clipPath></defs>
+<g clip-path="url(#round)" fill="none" stroke="#5ae1d4" stroke-width=".8">
+<ellipse cx="463" cy="236" rx="52" ry="32" stroke-opacity="0.316"/>
+<ellipse cx="463" cy="236" rx="65" ry="40" stroke-opacity="0.305"/>
+<ellipse cx="463" cy="236" rx="78" ry="48" stroke-opacity="0.295"/>
+<ellipse cx="463" cy="236" rx="91" ry="56" stroke-opacity="0.284"/>
+<ellipse cx="463" cy="236" rx="104" ry="64" stroke-opacity="0.273"/>
+<ellipse cx="463" cy="236" rx="117" ry="72" stroke-opacity="0.262"/>
+<ellipse cx="463" cy="236" rx="130" ry="80" stroke-opacity="0.251"/>
+<ellipse cx="463" cy="236" rx="143" ry="88" stroke-opacity="0.240"/>
+<ellipse cx="463" cy="236" rx="156" ry="96" stroke-opacity="0.229"/>
+<ellipse cx="463" cy="236" rx="169" ry="104" stroke-opacity="0.218"/>
+<ellipse cx="463" cy="236" rx="182" ry="112" stroke-opacity="0.207"/>
+<ellipse cx="463" cy="236" rx="195" ry="120" stroke-opacity="0.196"/>
+<ellipse cx="463" cy="236" rx="208" ry="128" stroke-opacity="0.185"/>
+<ellipse cx="463" cy="236" rx="221" ry="136" stroke-opacity="0.175"/>
+<ellipse cx="463" cy="236" rx="234" ry="144" stroke-opacity="0.164"/>
+<ellipse cx="463" cy="236" rx="247" ry="152" stroke-opacity="0.153"/>
+<ellipse cx="463" cy="236" rx="260" ry="160" stroke-opacity="0.142"/>
+<ellipse cx="463" cy="236" rx="273" ry="168" stroke-opacity="0.131"/>
+<ellipse cx="463" cy="236" rx="286" ry="176" stroke-opacity="0.120"/>
+<ellipse cx="463" cy="236" rx="299" ry="184" stroke-opacity="0.109"/>
+<ellipse cx="463" cy="236" rx="312" ry="192" stroke-opacity="0.098"/>
+<ellipse cx="463" cy="236" rx="325" ry="200" stroke-opacity="0.087"/>
+<ellipse cx="463" cy="236" rx="338" ry="208" stroke-opacity="0.076"/>
+<ellipse cx="463" cy="236" rx="351" ry="216" stroke-opacity="0.065"/>
+<ellipse cx="463" cy="236" rx="364" ry="224" stroke-opacity="0.055"/>
+<ellipse cx="463" cy="236" rx="377" ry="232" stroke-opacity="0.044"/>
+<ellipse cx="463" cy="236" rx="390" ry="240" stroke-opacity="0.033"/>
+<ellipse cx="463" cy="236" rx="403" ry="248" stroke-opacity="0.022"/>
+<ellipse cx="463" cy="236" rx="416" ry="256" stroke-opacity="0.011"/>
+</g></svg>
