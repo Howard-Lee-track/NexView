@@ -2,7 +2,8 @@
 
 自托管远程桌面客户端，支持 Windows x64 和 Android ARM64。设备 ID 连接使用你配置的信令服务，也可使用 IP 直连。
 
-- [下载安装包](https://github.com/Howard-Lee-track/NexView/releases/latest)
+- [Windows x64 安装包（1.1.2）](https://github.com/Howard-Lee-track/NexView/releases/download/v1.1.2/nexview-win-x64-v1.1.2.exe)
+- [Android ARM64 安装包（1.1.1）](https://github.com/Howard-Lee-track/NexView/releases/download/v1.1.1/nexview-android-arm64-v1.1.1.apk)
 - [构建与发布更新](docs/RELEASING_NEXVIEW.md)
 - [Android 构建](apps/android/README.md)
 - [桌面端构建](docs/BUILD.md)
