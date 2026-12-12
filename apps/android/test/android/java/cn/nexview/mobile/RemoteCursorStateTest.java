@@ -11,6 +11,25 @@ public final class RemoteCursorStateTest {
                 .put("display_id", display).put("x", .25).put("y", .75);
     }
 
+    @Test public void hostPositionTakesPriorityAndLegacyHostsRecover() {
+        assertFalse(RemoteCursorState.useHostPosition(-1, 0));
+        assertTrue(RemoteCursorState.useHostPosition(100, -1));
+        assertTrue(RemoteCursorState.useHostPosition(100, 280));
+        assertFalse(RemoteCursorState.useHostPosition(100, 281));
+        assertTrue(RemoteCursorState.useHostPosition(300, 281));
+    }
+
+    @Test public void hostCorrectionsNeverEmitMouseInputOrMoveHeldButtons() {
+        java.util.List<Float> positions = new java.util.ArrayList<>();
+        RemoteMouseInput input = new RemoteMouseInput((x,y,flag,wheel) -> positions.add(x));
+        input.syncHost(.3f,.4f);
+        assertTrue(positions.isEmpty());
+        input.hardwareButton(1, true);
+        input.syncHost(.8f,.9f);
+        input.hardwareButton(1, false);
+        assertEquals(java.util.Arrays.asList(.3f,.3f), positions);
+    }
+
     @Test public void shapeOnlyPacketsKeepPositionAndOlderPacketsAreIgnored() throws Exception {
         RemoteCursorState state = new RemoteCursorState();
         assertTrue(state.receive(cursor(0xffffffffL, 1, 7, true, 1)));

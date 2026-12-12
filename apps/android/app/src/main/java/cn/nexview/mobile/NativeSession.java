@@ -57,6 +57,7 @@ final class NativeSession implements AutoCloseable {
     final SessionDiagnostics diagnostics;
     boolean viewOnly;
     boolean initiallyMuted;
+    volatile boolean hostCursor = true;
 
     String diagnosticSummary() {
         RemoteNetworkStatistics.Snapshot stats = networkStatistics.snapshot(RemoteNetworkStatistics.now());
@@ -391,7 +392,7 @@ final class NativeSession implements AutoCloseable {
         });
     }
     void surface(Surface value) { execute(() -> { surface = value; if (handle != 0) nSurface(handle, value); }); }
-    void pointer(float x, float y, int flag, int wheel) { execute(() -> { if (!viewOnly && connected) nPointer(handle, x, y, flag, wheel); }); }
+    void pointer(float x, float y, int flag, int wheel) { execute(() -> { if (!viewOnly && connected) nPointer(handle, x, y, flag, wheel, hostCursor); }); }
     void pointerRelative(int flag, float dx, float dy, int wheel) {
         execute(() -> {
             if (!viewOnly && connected && supportsRelativeMouse) nPointerRelative(handle, flag, dx, dy, wheel);
@@ -526,7 +527,7 @@ final class NativeSession implements AutoCloseable {
 
     private static native void nReady(long handle, byte[] displayResolutions, byte[] deviceName);
     private static native void nTouch(long handle, int display, float[] points);
-    private static native void nPointer(long handle, float x, float y, int flag, int wheel);
+    private static native void nPointer(long handle, float x, float y, int flag, int wheel, boolean feedback);
     private static native void nGameInput(long handle, int control, float x, float y, int binding, boolean relative);
     private static native void nPointerRelative(long handle,int flag,float dx,float dy,int wheel);
     private static native void nKey(long handle, int code, boolean down);

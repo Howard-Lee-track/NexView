@@ -238,6 +238,8 @@ struct RemoteAction {
 
   // Optional order of pointer events across the motion and reliable streams.
   uint64_t pointer_sequence = 0;
+  // The controller draws the host-reported position instead of predicting it.
+  bool cursor_feedback = false;
 
   // Committed UTF-8 text. Kept outside the POD union for automatic ownership.
   std::string text;

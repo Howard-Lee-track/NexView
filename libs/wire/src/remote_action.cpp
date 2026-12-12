@@ -257,6 +257,7 @@ std::string RemoteAction::ToJson(const RemoteAction& action) {
           object["mouse"]["dy"] = action.m.dy;
         }
       }
+      if (action.cursor_feedback) object["mouse"]["cursor_feedback"] = true;
       if (action.pointer_sequence) object["mouse"]["seq"] = action.pointer_sequence;
       break;
     case ControlType::text_input:
@@ -450,6 +451,7 @@ bool RemoteAction::FromJson(const std::string& json_string,
       case ControlType::mouse: {
         const auto& mouse = object.at("mouse");
         output.pointer_sequence = mouse.value("seq", uint64_t{0});
+        output.cursor_feedback = mouse.value("cursor_feedback", false);
         output.m.x = mouse.at("x").get<float>();
         output.m.y = mouse.at("y").get<float>();
         output.m.s = mouse.at("s").get<int>();

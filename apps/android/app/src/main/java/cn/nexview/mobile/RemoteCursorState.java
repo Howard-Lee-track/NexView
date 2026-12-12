@@ -53,6 +53,12 @@ final class RemoteCursorState {
         return (renderMode == SEPARATE || visible) && shape != NONE;
     }
 
+    // Older hosts suppress position echoes during input. Fall back to local
+    // motion if no fresh sample is available and resume on the next report.
+    static boolean useHostPosition(long host, long local) {
+        return host >= 0 && (local < 0 || local - host <= 180);
+    }
+
     int shapeForDrawing() { return renderMode == HIDDEN ? DEFAULT : shape; }
 
     private static float fraction(double value) {

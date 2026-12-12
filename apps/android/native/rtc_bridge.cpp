@@ -514,10 +514,11 @@ extern "C" JNIEXPORT void JNICALL JNI_METHOD(nTouch)(
   session->Send(kMouseStream, frame.to_json());
 }
 extern "C" JNIEXPORT void JNICALL JNI_METHOD(nPointer)(
-    JNIEnv*, jclass, jlong handle, jfloat x, jfloat y, jint flag, jint wheel) {
+    JNIEnv*, jclass, jlong handle, jfloat x, jfloat y, jint flag, jint wheel, jboolean feedback) {
   auto* s = From(handle); if (!s || flag < 0 || flag > 8) return;
   RemoteAction action{}; action.type = mouse;
   action.m = {std::clamp(x, 0.f, 1.f), std::clamp(y, 0.f, 1.f), wheel, static_cast<MouseFlag>(flag)};
+  action.cursor_feedback = feedback;
   s->game_pointer.x = action.m.x; s->game_pointer.y = action.m.y;
   s->TrackMouseButton(flag, Session::ButtonState::absolute_down);
   s->Send(kMouseStream, action.to_json());

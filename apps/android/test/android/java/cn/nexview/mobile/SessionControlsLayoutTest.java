@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
 public class SessionControlsLayoutTest {
-    @Test public void topLeftMenusOverlayWithoutSqueezingDesktop() {
+    @Test public void menusReserveSpaceAndNeverCoverDesktopOrigin() {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         instrumentation.runOnMainSync(() -> {
             var context = instrumentation.getTargetContext();
@@ -21,7 +21,7 @@ public class SessionControlsLayoutTest {
             var controls = new SessionControls(context, ui, video, preferences, new NoActions());
             for (int[] size : new int[][]{{800, 1280}, {1280, 800}}) {
                 layout(controls, ui.dp(size[0]), ui.dp(size[1]));
-                assertEquals(controls.getHeight(), video.getHeight());
+                assertTrue(topIn(controls, video) >= ui.dp(52));
 
                 // The capsule and expanded bar share an anchor independent of the IME.
                 View menuTrigger = describedView(controls, L10n.tr("菜单"));
@@ -29,17 +29,19 @@ public class SessionControlsLayoutTest {
 
                 assertTrue(menuTrigger.performClick());
                 layout(controls, ui.dp(size[0]), ui.dp(size[1]));
-                assertEquals(controls.getHeight(), video.getHeight());
+                assertTrue(topIn(controls, video) >= ui.dp(52));
 
-                // Open left translucent "操控" switch panel
+                // Open side "操控" switch panel
                 View controlsTab = describedView(controls, L10n.tr("操控"));
                 assertTrue(topIn(controls, controlsTab) < controls.getHeight() / 2);
+                assertTrue(leftIn(controls, describedView(controls, L10n.tr("断开"))) < leftIn(controls, controlsTab));
                 assertTrue(controlsTab.performClick());
+                video.remoteInputStarted.run();
                 layout(controls, ui.dp(size[0]), ui.dp(size[1]));
-                assertEquals(controls.getHeight(), video.getHeight());
+                assertTrue(topIn(controls, video) >= ui.dp(52));
 
                 View virtualMouseRow = describedView(controls, L10n.tr("虚拟鼠标"));
-                assertTrue(leftIn(controls, virtualMouseRow) < controls.getWidth() / 3);
+                assertTrue(leftIn(controls, virtualMouseRow) >= leftIn(controls, video) + video.getWidth());
                 assertTrue(topIn(controls, virtualMouseRow) >= topIn(controls, controlsTab) + controlsTab.getHeight());
 
                 int toolbarTop = topIn(controls, controlsTab);
@@ -48,12 +50,12 @@ public class SessionControlsLayoutTest {
                 assertEquals(toolbarTop, topIn(controls, controlsTab));
                 controls.keyboardInsets(0, false, 0);
 
-                // Open left translucent "工具" panel
+                // Open side "工具" panel
                 View toolsTab = describedView(controls, L10n.tr("工具"));
                 assertTrue(toolsTab.performClick());
                 layout(controls, ui.dp(size[0]), ui.dp(size[1]));
                 View sendFile = describedView(controls, L10n.tr("发送文件"));
-                assertTrue(leftIn(controls, sendFile) < controls.getWidth() / 3);
+                assertTrue(leftIn(controls, sendFile) >= leftIn(controls, video) + video.getWidth());
 
                 // Back closes submenu first, then collapses primary bar
                 assertTrue(controls.closeTools());
@@ -66,8 +68,16 @@ public class SessionControlsLayoutTest {
     private static View describedView(View root, String text) {
         var views = new ArrayList<View>();
         root.findViewsWithText(views, text, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
-        return views.stream().filter(view -> view.isClickable() && view.isShown() &&
+        return views.stream().filter(view -> view.isClickable() && visibleIn(root, view) &&
             TextUtils.equals(text, view.getContentDescription())).findFirst().orElseThrow();
+    }
+
+    private static boolean visibleIn(View root, View child) {
+        while (child != root) {
+            if (child.getVisibility() != View.VISIBLE) return false;
+            child = (View) child.getParent();
+        }
+        return true;
     }
 
     private static int topIn(View root, View child) {

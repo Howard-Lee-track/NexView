@@ -40,8 +40,8 @@ final class AboutPages {
     private void components(){
         LinearLayout content=activity.formPage("open-source",L10n.tr("开源组件"),this::show);
         LinearLayout notice=activity.section(content,L10n.tr("OpenFEC 告知"));
-        paragraph(notice,L10n.tr("本应用使用 OpenFEC 提供前向纠错功能，遵循 CeCILL-C 1.0 许可。该许可规定了有限保证及责任限制，详情见许可全文。"),SECONDARY);
-        ui.divider(notice);paragraph(notice,"(c) Copyright 2009 - 2012 INRIA - All rights reserved",INK);ui.divider(notice);
+        paragraph(notice,L10n.tr("本应用使用 OpenFEC 提供前向纠错功能，遵循 CeCILL-C 1.0 许可。该许可规定了有限保证及责任限制，详情见许可全文。"),ui.secondary);
+        ui.divider(notice);paragraph(notice,"(c) Copyright 2009 - 2012 INRIA - All rights reserved",ui.ink);ui.divider(notice);
         activity.link(notice,L10n.tr("OpenFEC 许可与源码"),"",()->component(catalog.find("openfec"),this::components));ui.gap(content,28);
         LinearLayout list=activity.section(content,"");boolean first=true;
         for(LicenseCatalog.Component item:catalog.components){
@@ -49,8 +49,8 @@ final class AboutPages {
             if(!first)ui.divider(list);first=false;
             LinearLayout row=ui.row();row.setPadding(ui.dp(16),ui.dp(12),ui.dp(12),ui.dp(12));
             LinearLayout labels=ui.column();labels.addView(ui.text(item.name,16,false));ui.gap(labels,4);
-            TextView license=ui.text(item.license,12,false);license.setTextColor(SECONDARY);labels.addView(license);
-            row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));TextView chevron=ui.text(" ›",23,false);chevron.setTextColor(MobileUi.MUTED);row.addView(chevron);
+            TextView license=ui.text(item.license,12,false);license.setTextColor(ui.secondary);labels.addView(license);
+            row.addView(labels,new LinearLayout.LayoutParams(0,-2,1));TextView chevron=ui.text(" ›",23,false);chevron.setTextColor(ui.muted);row.addView(chevron);
             row.setContentDescription(item.name+"，"+item.license);row.setClickable(true);row.setFocusable(true);row.setOnClickListener(v->component(item,this::components));list.addView(row);
         }
         activity.footer(content,L10n.tr("各组件遵循所列开源许可证，其授予的权利不受本应用普通使用条款限制。查看源码需要网络连接。"));
@@ -74,10 +74,10 @@ final class AboutPages {
     private void source(){
         LinearLayout content=activity.formPage("source",L10n.tr("源码与构建说明"),this::show);
         LinearLayout info=activity.section(content,L10n.tr("本版本源码与构建说明"));
-        if(catalog.source==null){paragraph(info,L10n.tr("本版本源码信息暂不可用。"),SECONDARY);return;}
+        if(catalog.source==null){paragraph(info,L10n.tr("本版本源码信息暂不可用。"),ui.secondary);return;}
         String revision=catalog.source.optString("revision","");String tag=catalog.source.isNull("tag")?"":catalog.source.optString("tag","");
         value(info,L10n.tr("源码版本"),tag.isEmpty()?revision.substring(0,Math.min(12,revision.length())):tag);
-        if(catalog.source.optBoolean("isModified")){ui.divider(info);paragraph(info,L10n.tr("开发版本包含尚未发布的修改，以下链接为基础版本源码。"),SECONDARY);}
+        if(catalog.source.optBoolean("isModified")){ui.divider(info);paragraph(info,L10n.tr("开发版本包含尚未发布的修改，以下链接为基础版本源码。"),ui.secondary);}
         String sourceUrl=catalog.source.optString("sourceURL","");
         if(!sourceUrl.isEmpty()){ui.divider(info);external(info,L10n.tr("查看源码"),sourceUrl);}
         try{
@@ -87,7 +87,7 @@ final class AboutPages {
                 String buildUrl=catalog.source.optString("buildInstructionsURL","");
                 if(!buildUrl.isEmpty()){ui.divider(info);external(info,L10n.tr("构建说明"),buildUrl);}
             }
-        }catch(org.json.JSONException error){ui.divider(info);paragraph(info,L10n.tr("本版本源码信息暂不可用。"),SECONDARY);}
+        }catch(org.json.JSONException error){ui.divider(info);paragraph(info,L10n.tr("本版本源码信息暂不可用。"),ui.secondary);}
     }
     private void buildSources(LicenseCatalog.Component item,Runnable back){
         LinearLayout content=activity.formPage("build:"+item.id,L10n.tr("构建配方与项目补丁"),()->component(item,back));
@@ -104,19 +104,19 @@ final class AboutPages {
     private void value(LinearLayout parent,String label,String value){
         LinearLayout row=ui.row();row.setPadding(ui.dp(16),ui.dp(14),ui.dp(16),ui.dp(14));
         TextView key=ui.text(label,16,false);key.setPadding(0,0,ui.dp(16),0);row.addView(key);
-        TextView content=ui.text(value,16,false);content.setTextColor(SECONDARY);content.setGravity(Gravity.END);content.setTextIsSelectable(true);row.addView(content,new LinearLayout.LayoutParams(0,-2,1));parent.addView(row);
+        TextView content=ui.text(value,16,false);content.setTextColor(ui.secondary);content.setGravity(Gravity.END);content.setTextIsSelectable(true);row.addView(content,new LinearLayout.LayoutParams(0,-2,1));parent.addView(row);
     }
     private void paragraph(LinearLayout parent,String text,int color){TextView view=ui.text(text,13,false);view.setTextColor(color);view.setPadding(ui.dp(16),ui.dp(12),ui.dp(16),ui.dp(12));view.setLineSpacing(ui.dp(3),1);parent.addView(view);}
     private void external(LinearLayout parent,String title,String url){
         actionLink(parent,title,()->open(url));
     }
-    private void actionLink(LinearLayout parent,String title,Runnable action){TextView link=ui.action(title,BLUE,action);link.setTypeface(android.graphics.Typeface.DEFAULT);link.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);link.setPadding(ui.dp(16),ui.dp(12),ui.dp(16),ui.dp(12));parent.addView(link);}
+    private void actionLink(LinearLayout parent,String title,Runnable action){TextView link=ui.action(title,ui.accent,action);link.setTypeface(android.graphics.Typeface.DEFAULT);link.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);link.setPadding(ui.dp(16),ui.dp(12),ui.dp(16),ui.dp(12));parent.addView(link);}
     private void open(String url){
         Uri uri=Uri.parse(url);if(!"https".equals(uri.getScheme())&&!"http".equals(uri.getScheme()))return;
         try{activity.startActivity(new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE));}catch(ActivityNotFoundException error){Toast.makeText(activity,L10n.tr("未找到可打开链接的浏览器"),Toast.LENGTH_SHORT).show();}
     }
     private void unavailable(LinearLayout content){
-        content.setGravity(Gravity.CENTER);ui.gap(content,32);TextView icon=ui.text("▤",36,false);icon.setTextColor(SECONDARY);content.addView(icon);ui.gap(content,12);
-        content.addView(ui.text(L10n.tr("无法读取开源许可"),17,true));TextView message=ui.text(L10n.tr("应用中的许可文件缺失或损坏，请重新安装应用。"),14,false);message.setGravity(Gravity.CENTER);message.setTextColor(SECONDARY);content.addView(message);
+        content.setGravity(Gravity.CENTER);ui.gap(content,32);TextView icon=ui.text("▤",36,false);icon.setTextColor(ui.secondary);content.addView(icon);ui.gap(content,12);
+        content.addView(ui.text(L10n.tr("无法读取开源许可"),17,true));TextView message=ui.text(L10n.tr("应用中的许可文件缺失或损坏，请重新安装应用。"),14,false);message.setGravity(Gravity.CENTER);message.setTextColor(ui.secondary);content.addView(message);
     }
 }

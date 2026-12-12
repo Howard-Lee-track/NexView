@@ -35,6 +35,11 @@ final class RemoteMouseInput {
         hardwareButtons(down ? hardwareButtons | button : hardwareButtons & ~button);
     }
     boolean hasHardwareButtons() { return hardwareButtons != 0; }
+    void syncHost(float hostX, float hostY) {
+        if (buttons() != 0) return;
+        x = hostX;
+        y = hostY;
+    }
     void move(float x, float y) {
         this.x = Math.max(0, Math.min(1, x)); this.y = Math.max(0, Math.min(1, y));
         send(0, 0);

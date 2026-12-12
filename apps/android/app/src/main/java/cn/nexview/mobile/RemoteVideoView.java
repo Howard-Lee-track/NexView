@@ -33,6 +33,13 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private final RemoteCursorState remoteCursor = new RemoteCursorState();
     private int cursorDisplay;
     private boolean pointerUsed;
+    private long lastLocalMove = -1;
+    private long lastHostMove = -1;
+
+    void setHostCursor(boolean enabled) {
+        session.hostCursor = enabled;
+        updateCursorSprite();
+    }
     private boolean surfaceAttached;
 
     private final GestureDetector gestures;
@@ -61,6 +68,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     void setCursorDisplay(int display) {
         cursorDisplay = display;
         pointerUsed = false;
+        lastLocalMove = lastHostMove = -1;
         updateCursorSprite();
     }
 
@@ -68,8 +76,13 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if (!remoteCursor.receive(state)) return;
         if (remoteCursor.positionUpdate && remoteCursor.positionValid
                 && (remoteCursor.display < 0 || remoteCursor.display == cursorDisplay)) {
-            x = remoteCursor.x;
-            y = remoteCursor.y;
+            lastHostMove = android.os.SystemClock.uptimeMillis();
+            // Do not feed a delayed echo back into the next touchpad delta.
+            if (lastLocalMove < 0 || lastHostMove - lastLocalMove >= 100) {
+                x = remoteCursor.x;
+                y = remoteCursor.y;
+                mouseInput.syncHost(x, y);
+            }
         }
         updateCursorSprite();
     }
@@ -84,8 +97,12 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
         if (!visible) return;
         cursorSprite.setShape(remoteCursor.shapeForDrawing());
         float anchor = cursorSprite.anchor();
-        cursorSprite.setTranslationX(viewport.left() + (x + remoteCursor.offsetX) * viewport.width() - anchor);
-        cursorSprite.setTranslationY(viewport.top() + (y + remoteCursor.offsetY) * viewport.height() - anchor);
+        boolean fromHost = session.hostCursor && remoteCursor.positionValid
+                && RemoteCursorState.useHostPosition(lastHostMove, lastLocalMove);
+        float drawX = fromHost ? remoteCursor.x : x;
+        float drawY = fromHost ? remoteCursor.y : y;
+        cursorSprite.setTranslationX(viewport.left() + (drawX + remoteCursor.offsetX) * viewport.width() - anchor);
+        cursorSprite.setTranslationY(viewport.top() + (drawY + remoteCursor.offsetY) * viewport.height() - anchor);
     }
     boolean nativeTouchEnabled() { return nativeTouch; }
     void setNativeTouch(boolean enabled) {
@@ -242,7 +259,8 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     }
     private void sendMouse(float x, float y, int flag, int wheel) {
         this.x = x; this.y = y;
-        if (flag != 2 && flag != 4 && flag != 6) remoteInputStarted.run();
+        lastLocalMove = android.os.SystemClock.uptimeMillis();
+        if (flag == 1 || flag == 3 || flag == 5) remoteInputStarted.run();
         if((flag==1||flag==3||flag==5)&&remoteFocusChanged!=null)remoteFocusChanged.run();
         session.pointer(x,y,flag,wheel);
         pointerUsed = true;

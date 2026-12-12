@@ -21,6 +21,18 @@ bool Expect(bool condition, const char* message) {
 
 int main() {
   bool ok = true;
+  {
+    nexview::RemoteAction mouse{}, decoded{};
+    mouse.type = nexview::ControlType::mouse;
+    mouse.m = {0.25f, 0.5f, 0, nexview::MouseFlag::move};
+    mouse.cursor_feedback = true;
+    ok &= Expect(decoded.from_json(mouse.to_json()) && decoded.cursor_feedback,
+                 "Host cursor feedback opt-in must round-trip");
+    mouse.cursor_feedback = false;
+    ok &= Expect(mouse.to_json().find("cursor_feedback") == std::string::npos &&
+                 decoded.from_json(mouse.to_json()) && !decoded.cursor_feedback,
+                 "Legacy pointer packets must preserve echo suppression");
+  }
 
   ok &= Expect(static_cast<int>(nexview::ControlType::invalid) == -1 &&
                    static_cast<int>(nexview::ControlType::mouse) == 0 &&

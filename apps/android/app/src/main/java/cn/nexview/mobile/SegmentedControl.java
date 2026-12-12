@@ -21,16 +21,17 @@ final class SegmentedControl extends LinearLayout {
     private final RectF highlight=new RectF(), destination=new RectF();
     private final float radius;
     private final IntConsumer changed;
+    private final MobileUi ui;
     private int selected;
     private ValueAnimator animator;
 
     SegmentedControl(MobileUi ui,String[] titles,int selection,boolean enabled,IntConsumer changed){
-        super(ui.context);this.changed=changed;selected=Math.max(0,Math.min(titles.length-1,selection));
+        super(ui.context);this.ui=ui;this.changed=changed;selected=Math.max(0,Math.min(titles.length-1,selection));
         int inset=ui.dp(MobileUi.SEGMENT_INSET),height=ui.dp(MobileUi.SEGMENT_HEIGHT)-inset*2;
         radius=height/2f;
-        setGravity(Gravity.CENTER_VERTICAL);setPadding(inset,inset,inset,inset);setBackground(ui.outlined(MobileUi.INSET,MobileUi.LINE,MobileUi.SEGMENT_HEIGHT/2));paint.setColor(MobileUi.ACCENT_SOFT);
+        setGravity(Gravity.CENTER_VERTICAL);setPadding(inset,inset,inset,inset);setBackground(ui.outlined(ui.inset,ui.line,MobileUi.SEGMENT_HEIGHT/2));paint.setColor(ui.soft);
         for(int i=0;i<titles.length;i++){
-            final int index=i;TextView choice=ui.action(titles[i],i==selected?MobileUi.BLUE:MobileUi.SECONDARY,()->select(index));
+            final int index=i;TextView choice=ui.action(titles[i],i==selected?ui.accent:ui.secondary,()->select(index));
             choice.setTextSize(13 + MobileUi.FONT_INCREASE_SP);choice.setSingleLine();choice.setAutoSizeTextTypeUniformWithConfiguration(9 + MobileUi.FONT_INCREASE_SP, 13 + MobileUi.FONT_INCREASE_SP, 1,android.util.TypedValue.COMPLEX_UNIT_SP);choice.setMinHeight(height);choice.setSelected(i==selected);choice.setEnabled(enabled);choice.setAlpha(enabled?1:.45f);
             addView(choice,new LayoutParams(0,height,1));
         }
@@ -43,7 +44,7 @@ final class SegmentedControl extends LinearLayout {
     }
     void setSelection(int index){
         if(index==selected)return;
-        selected=index;for(int i=0;i<getChildCount();i++){View child=getChildAt(i);child.setSelected(i==selected);if(child instanceof TextView)((TextView)child).setTextColor(i==selected?MobileUi.BLUE:MobileUi.SECONDARY);}
+        selected=index;for(int i=0;i<getChildCount();i++){View child=getChildAt(i);child.setSelected(i==selected);if(child instanceof TextView)((TextView)child).setTextColor(i==selected?ui.accent:ui.secondary);}
         cancelAnimation();destination.set(selectedBounds());
         if(!isAttachedToWindow()||!isLaidOut()||highlight.isEmpty()||!ValueAnimator.areAnimatorsEnabled()){
             highlight.set(destination);invalidate();

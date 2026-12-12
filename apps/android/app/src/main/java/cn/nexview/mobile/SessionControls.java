@@ -31,9 +31,9 @@ final class SessionControls extends FrameLayout {
         default void togglePrivacy() { }
     }
 
-    private static final int GLASS_PANEL_BG = 0xF5101F31;
-    private static final int GLASS_BAR_BG = 0xEC0E1C2F;
-    private static final int GLASS_CAPSULE_BG = 0xDB0E1C2F;
+    private static final int GLASS_PANEL_BG = 0xFA101F31;
+    private static final int GLASS_BAR_BG = 0xF70E1C2F;
+    private static final int GLASS_CAPSULE_BG = 0xF00E1C2F;
     private static final int GLASS_BORDER = 0x332D5165;
     private static final int GLASS_ITEM_BG = 0x450E141C;
     private static final int GLASS_ACTIVE_BLUE = 0xED16796F;
@@ -48,8 +48,11 @@ final class SessionControls extends FrameLayout {
     private final MobileUi ui;
     private final Actions actions;
     private final SharedPreferences preferences;
-    private static final long MENU_IDLE_MS = 5000;
-    private final Runnable menuIdle = this::collapseMenu;
+    private static final long MENU_IDLE_MS = 15000;
+    private final Runnable menuIdle = () -> {
+        if (this.menu == null && !this.keyboardOpen()) collapseMenu();
+    };
+    private boolean keyboardOpen() { return keyboard != null && keyboard.isOpen(); }
     private final FrameLayout videoArea, overlayLayer, mouseDock;
     private final LinearLayout waiting, privacyNotice;
     private final TextView privacyNoticeText;
@@ -61,7 +64,7 @@ final class SessionControls extends FrameLayout {
     private final View collapsedNetDot;
     private final TextView collapsedNetText;
 
-    // Expanded top-left toolbar.
+    // The controls share a fixed top lane. Never cover the Windows title bar.
     private final HorizontalScrollView primaryScroll;
     private final LinearLayout primaryBar;
     private final TextView keyboardTab, controlsTab, videoTab, toolsTab, disconnectTab;
@@ -151,7 +154,7 @@ final class SessionControls extends FrameLayout {
         liveNetworkVisible = preferences.getBoolean("liveNetwork", defaults.getBoolean("liveNetwork", true));
         setMotionEventSplittingEnabled(true);
 
-        // Full-screen video area (never squeezed by floating menus)
+        // Reserve independent toolbar and panel space outside the video surface.
         videoArea = new FrameLayout(context);
         videoArea.setMotionEventSplittingEnabled(true);
         videoArea.addView(video, new LayoutParams(-1, -1));
@@ -159,7 +162,7 @@ final class SessionControls extends FrameLayout {
         waiting.setMinimumWidth(ui.dp(200));
         waiting.setGravity(Gravity.CENTER);
         waiting.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(20));
-        waiting.setBackground(ui.background(0xB0202024, 14));
+        waiting.setBackground(ui.background(0xE0202024, 14));
         ProgressBar progress = new ProgressBar(context);
         progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         waiting.addView(progress, ui.size(28, 28));
@@ -170,7 +173,7 @@ final class SessionControls extends FrameLayout {
         waiting.addView(message);
         videoArea.addView(waiting, new LayoutParams(-2, -2, Gravity.CENTER));
         // Tapping the remote desktop passes directly to Windows without hijacking touches.
-        video.remoteInputStarted = this::collapseMenu;
+        video.remoteInputStarted = () -> { if (primaryExpanded) restartMenuTimer(); };
         addView(videoArea, new LayoutParams(-1, -1));
 
         // Floating overlay layer above remote desktop
@@ -246,9 +249,9 @@ final class SessionControls extends FrameLayout {
             openMenu("network");
         });
         collapsedBar.addView(collapsedNetButton, ui.size(-2, 42));
-        overlayLayer.addView(collapsedBar, new LayoutParams(-2, ui.dp(42), Gravity.TOP | Gravity.START));
+        overlayLayer.addView(collapsedBar, new LayoutParams(-2, ui.dp(42), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
-        // Expanded top-left toolbar.
+        // The controls share a fixed top lane. Never cover the Windows title bar.
         primaryScroll = new HorizontalScrollView(context);
         primaryScroll.setHorizontalScrollBarEnabled(false);
         primaryScroll.setOverScrollMode(OVER_SCROLL_NEVER);
@@ -274,7 +277,7 @@ final class SessionControls extends FrameLayout {
         primaryBar.addView(controlsTab, tabParams());
         primaryBar.addView(videoTab, tabParams());
         primaryBar.addView(toolsTab, tabParams());
-        primaryBar.addView(disconnectTab, tabParams());
+        primaryBar.addView(disconnectTab, 0, tabParams());
         primaryBar.addView(verticalDivider(20));
 
         primaryNetButton = ui.row();
@@ -298,10 +301,10 @@ final class SessionControls extends FrameLayout {
         collapseBtn.setContentDescription(L10n.tr("收起菜单"));
         collapseBtn.addView(ui.icon("close", TEXT_SECONDARY), new LayoutParams(ui.dp(16), ui.dp(16), Gravity.CENTER));
         collapseBtn.setOnClickListener(v -> collapsePrimaryBar());
-        primaryBar.addView(collapseBtn, ui.size(36, 38));
+        primaryBar.addView(collapseBtn, 0, ui.size(42, 38));
 
         primaryScroll.addView(primaryBar, new LayoutParams(-2, ui.dp(46)));
-        overlayLayer.addView(primaryScroll, new LayoutParams(-2, ui.dp(46), Gravity.TOP | Gravity.START));
+        overlayLayer.addView(primaryScroll, new LayoutParams(-2, ui.dp(46), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         // Floating virtual mouse bar at bottom-right (doesn't squeeze remote desktop)
         mouseDock = new FrameLayout(context);
@@ -313,6 +316,7 @@ final class SessionControls extends FrameLayout {
             positionMouse();
             requestLayout();
         });
+        keyboard.setDeviceOptions(preferences);
         addView(keyboard, new LayoutParams(-1, ui.dp(44), Gravity.BOTTOM));
 
         renderLiveNetworkPills();
@@ -379,6 +383,7 @@ final class SessionControls extends FrameLayout {
         collapsedBar.setTranslationY(0f);
         primaryScroll.setAlpha(1f);
         primaryScroll.setTranslationY(0f);
+        primaryScroll.scrollTo(0,0);
         primaryScroll.setVisibility(VISIBLE);
         updatePrimaryTabStyles();
         requestLayout();
@@ -459,6 +464,8 @@ final class SessionControls extends FrameLayout {
         }
         gameVideo = video;
         video.setStreamFrameRate(settings.applied.frameRate);
+        video.setHostCursor(preferences.getBoolean("hostCursor", true));
+        if (!viewOnly && preferences.getBoolean("gameMode", false)) setGameMode(true);
     }
 
     private void setNativeTouch(boolean enabled) {
@@ -483,6 +490,7 @@ final class SessionControls extends FrameLayout {
         closeKeyboard();
         cancelMouseInput();
         gameActive = enabled;
+        preferences.edit().putBoolean("gameMode", enabled).apply();
         keyboardTab.setEnabled(!gameActive);
         keyboardTab.setAlpha(gameActive ? 0.45f : 1f);
         if (gameVideo != null) gameVideo.setGameMode(gameActive);
@@ -584,7 +592,17 @@ final class SessionControls extends FrameLayout {
         }
     }
 
+    private void saveMenuPosition() {
+        if (menuScroll != null && menuScroll.getHeight() > 0 && !menuPage.isEmpty()) {
+            SharedPreferences.Editor editor = preferences.edit().putInt("menuScroll." + menuPage, menuScroll.getScrollY());
+            if ("video".equals(menuPage)) editor.putString("videoPicker",
+                    displayListExpanded ? "display" : resolutionListExpanded ? "resolution" : "");
+            editor.apply();
+        }
+    }
+
     private void closeMenu() {
+        saveMenuPosition();
         displayListExpanded = false;
         resolutionListExpanded = false;
         displayValueButton = resolutionButton = resolutionFeedback = null;
@@ -633,6 +651,11 @@ final class SessionControls extends FrameLayout {
         if (!primaryExpanded) expandPrimaryBar();
         restartMenuTimer();
         menuPage = page;
+        if ("video".equals(page)) {
+            String expanded = preferences.getString("videoPicker", "");
+            displayListExpanded = "display".equals(expanded);
+            resolutionListExpanded = "resolution".equals(expanded);
+        }
 
         menu = ui.column();
         menu.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(12));
@@ -656,7 +679,16 @@ final class SessionControls extends FrameLayout {
         closeBtn.setContentDescription(L10n.tr("关闭控制栏"));
         closeBtn.addView(ui.icon("close", TEXT_SECONDARY), new LayoutParams(ui.dp(16), ui.dp(16), Gravity.CENTER));
         closeBtn.setOnClickListener(v -> closeMenu());
-        header.addView(closeBtn, ui.size(32, 32));
+        header.addView(closeBtn, 0, ui.size(38, 38));
+        TextView leave = primaryTab(L10n.tr("断开"), TEXT_DANGER, () -> {
+            closeMenu();
+            closeKeyboard();
+            actions.disconnect();
+        });
+        header.addView(leave, 1, ui.size(58, 38));
+        title.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        title.setSingleLine();
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         menu.addView(header);
 
         View headerLine = new View(getContext());
@@ -675,11 +707,14 @@ final class SessionControls extends FrameLayout {
         scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
 
         if ("keyboard".equals(page)) {
-            TextView computer = glassPillButton(L10n.tr("虚拟键盘"), () -> openKeyboard(true));
-            body.addView(computer, new LinearLayout.LayoutParams(-1, ui.dp(40)));
-            ui.gap(body, 6);
-            TextView system = glassPillButton(L10n.tr("系统键盘"), () -> openKeyboard(false));
-            body.addView(system, new LinearLayout.LayoutParams(-1, ui.dp(40)));
+            boolean computerFirst = preferences.getBoolean("computerKeyboard", true);
+            for (boolean desktop : new boolean[]{computerFirst, !computerFirst}) {
+                String label = L10n.tr(desktop ? "虚拟键盘" : "系统键盘");
+                if (desktop == computerFirst && preferences.contains("computerKeyboard")) label += "  ✓";
+                TextView option = glassPillButton(label, () -> openKeyboard(desktop));
+                body.addView(option, new LinearLayout.LayoutParams(-1, ui.dp(40)));
+                if (desktop == computerFirst) ui.gap(body, 6);
+            }
         } else if ("controls".equals(page)) {
             buildControlsPage(body);
         } else if ("video".equals(page)) {
@@ -693,7 +728,9 @@ final class SessionControls extends FrameLayout {
         }
 
         overlayLayer.addView(menu, new LayoutParams(ui.dp("network".equals(page) ? 308 : 276), -2,
-                Gravity.TOP | Gravity.START));
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        int previousY = preferences.getInt("menuScroll." + page, 0);
+        scroll.post(() -> { if (menuScroll == scroll) scroll.scrollTo(0, previousY); });
         primaryScroll.bringToFront();
         mouseDock.bringToFront();
         menu.bringToFront();
@@ -717,6 +754,13 @@ final class SessionControls extends FrameLayout {
             nativeTouchSwitch = new GlassSwitch(getContext(), ui, L10n.tr("原生触控"), nt, this::setNativeTouch);
             nativeTouchRow = addSwitchRow(body, L10n.tr("原生触控"), nativeTouchSwitch);
         }
+
+        GlassSwitch hostCursor = new GlassSwitch(getContext(), ui, "跟随被控端鼠标",
+                preferences.getBoolean("hostCursor", true), enabled -> {
+                    preferences.edit().putBoolean("hostCursor", enabled).apply();
+                    if (gameVideo != null) gameVideo.setHostCursor(enabled);
+                });
+        addSwitchRow(body, "跟随被控端鼠标", hostCursor);
 
         gameModeSwitch = new GlassSwitch(getContext(), ui, L10n.tr("游戏模式"), gameActive, this::setGameMode);
         addSwitchRow(body, L10n.tr("游戏模式"), gameModeSwitch);
@@ -1173,7 +1217,7 @@ final class SessionControls extends FrameLayout {
     }
 
     private void buildNetworkPage(LinearLayout body) {
-        endpointsExpanded = false;
+        endpointsExpanded = preferences.getBoolean("showEndpoints", false);
         trafficCells = new TextView[4][3];
         trafficRows = new LinearLayout[4];
         String[] names = {L10n.tr("视频"), L10n.tr("音频"), L10n.tr("数据"), L10n.tr("合计")};
@@ -1228,6 +1272,7 @@ final class SessionControls extends FrameLayout {
             if (i == CONNECTION_MODE) {
                 row.setOnClickListener(v -> {
                     endpointsExpanded = !endpointsExpanded;
+                    preferences.edit().putBoolean("showEndpoints", endpointsExpanded).apply();
                     renderNetwork();
                     requestLayout();
                 });
@@ -1283,7 +1328,6 @@ final class SessionControls extends FrameLayout {
         }
         boolean direct = network.report != null && network.report.mode == 0
                 && !network.report.localEndpoint.isEmpty() && !network.report.remoteEndpoint.isEmpty();
-        if (!direct) endpointsExpanded = false;
         View modeRow = (View) networkDetails[CONNECTION_MODE].getParent();
         modeRow.setClickable(direct);
         modeRow.setFocusable(direct);
@@ -1301,7 +1345,7 @@ final class SessionControls extends FrameLayout {
             gameSession == null ? "—" : gameSession.diagnostics.firstFrameTime()
         };
         for (int i = LOCAL_ENDPOINT; i <= REMOTE_ENDPOINT; i++) {
-            ((View) networkDetails[i].getParent()).setVisibility(endpointsExpanded ? VISIBLE : GONE);
+            ((View) networkDetails[i].getParent()).setVisibility(direct && endpointsExpanded ? VISIBLE : GONE);
         }
         for (int i = 0; i < values.length; i++) {
             if (!android.text.TextUtils.equals(networkDetails[i].getText(), values[i])) {
@@ -1490,7 +1534,9 @@ final class SessionControls extends FrameLayout {
         LayoutParams collapsedParams = (LayoutParams) collapsedBar.getLayoutParams();
         collapsedParams.leftMargin = safeSide;
         collapsedParams.rightMargin = safeSide;
-        collapsedParams.topMargin = safeSide;
+        collapsedParams.topMargin = ui.dp(6);
+        videoParams.topMargin = ui.dp(56);
+        videoParams.rightMargin = 0;
 
         LayoutParams primaryParams = (LayoutParams) primaryScroll.getLayoutParams();
         primaryParams.leftMargin = safeSide;
@@ -1506,8 +1552,11 @@ final class SessionControls extends FrameLayout {
             int panelWidth = Math.min(preferredWidth, Math.max(ui.dp(200), width - safeSide * 2));
             LayoutParams menuParams = (LayoutParams) menu.getLayoutParams();
             menuParams.width = panelWidth;
-            menuParams.leftMargin = safeSide;
-            menuParams.topMargin = primaryParams.topMargin + ui.dp(46);
+            boolean sidePanel = width >= ui.dp(680);
+            menuParams.gravity = Gravity.TOP | Gravity.RIGHT;
+            menuParams.leftMargin = 0;
+            menuParams.rightMargin = safeSide;
+            menuParams.topMargin = videoParams.topMargin;
 
             LinearLayout.LayoutParams scrollParams = (LinearLayout.LayoutParams) menuScroll.getLayoutParams();
             scrollParams.height = LayoutParams.WRAP_CONTENT;
@@ -1517,6 +1566,15 @@ final class SessionControls extends FrameLayout {
             int maxPanelHeight = Math.max(0, Math.min(ui.dp(370),
                     height - menuParams.topMargin - keyboardReserve - ui.dp(18)));
             menuParams.height = Math.min(menu.getMeasuredHeight(), maxPanelHeight);
+            if (sidePanel) {
+                videoParams.rightMargin = panelWidth + safeSide + ui.dp(8);
+                mouseParams.rightMargin += videoParams.rightMargin;
+            } else {
+                menuParams.height = Math.min(menuParams.height, Math.max(0, (height - videoParams.topMargin - keyboardReserve) / 2));
+                menuParams.topMargin = height - keyboardReserve - menuParams.height - ui.dp(6);
+                videoParams.bottomMargin = height - menuParams.topMargin + ui.dp(6);
+                mouseParams.bottomMargin = videoParams.bottomMargin + safeSide;
+            }
             scrollParams.height = 0;
             scrollParams.weight = 1;
             menu.forceLayout();
@@ -1568,6 +1626,7 @@ final class SessionControls extends FrameLayout {
     }
 
     @Override protected void onDetachedFromWindow() {
+        saveMenuPosition();
         getViewTreeObserver().removeOnGlobalLayoutListener(legacyKeyboardLayout);
         removeCallbacks(menuIdle);
         cancelMouseInput();

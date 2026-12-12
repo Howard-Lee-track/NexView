@@ -29,6 +29,8 @@ final class RemoteKeyboard extends LinearLayout {
     private final RemoteShortcutPanel shortcutPanel;
     private String hostPlatform="unknown";
     private boolean shortcuts;
+    private android.content.SharedPreferences deviceOptions;
+    void setDeviceOptions(android.content.SharedPreferences options) { deviceOptions = options; }
     private final Set<Integer> modifiers=new LinkedHashSet<>();
     private final SparseIntArray heights=new SparseIntArray();
     private boolean opened,computer,functions,imeVisible,switching,targetComputer;
@@ -58,7 +60,7 @@ final class RemoteKeyboard extends LinearLayout {
         TextView more=button("⋯",this::showShortcuts);more.setContentDescription(L10n.tr("更多快捷键"));toolbar.addView(more,new LayoutParams(ui.dp(44),ui.dp(44)));
         FrameLayout hide=new FrameLayout(context);hide.setContentDescription(L10n.tr("收起键盘"));hide.setClickable(true);hide.setFocusable(true);
         hide.addView(ui.icon("keyboard_hide",foreground()),new FrameLayout.LayoutParams(ui.dp(24),ui.dp(24),Gravity.CENTER));
-        hide.setOnClickListener(v->{feedback(v);close();});toolbar.addView(hide,new LayoutParams(ui.dp(44),ui.dp(44)));
+        hide.setOnClickListener(v->{feedback(v);close();});toolbar.addView(hide,0,new LayoutParams(ui.dp(44),ui.dp(44)));
         keys=ui.column();keys.setPadding(ui.dp(3),ui.dp(4),ui.dp(3),ui.dp(4));addView(keys,new LayoutParams(-1,0,1));
         render();
     }
@@ -85,7 +87,10 @@ final class RemoteKeyboard extends LinearLayout {
     int preferredHeight(){return ui.dp(44)+(computer?keyAreaHeight():0);}
     void open(boolean desktop){
         if(opened)close();
-        opened=true;computer=desktop;shortcuts=false;functions=false;modifiers.clear();
+        opened=true;computer=desktop;shortcuts=false;
+        functions=deviceOptions!=null && deviceOptions.getBoolean("keyboardFunctions",false);
+        if(deviceOptions!=null)deviceOptions.edit().putBoolean("computerKeyboard",desktop).apply();
+        modifiers.clear();
         setVisibility(VISIBLE);render();changed.run();
         notifyImePolicy(!desktop);
         if(!desktop)post(()->{if(opened&&!computer)changeIme(true,false);});
@@ -98,7 +103,11 @@ final class RemoteKeyboard extends LinearLayout {
         return true;
     }
     void resetContext(){editor.finishInputContext();}
-    private void page(boolean next){functions=next;render();}
+    private void page(boolean next){
+        functions=next;
+        if(deviceOptions!=null)deviceOptions.edit().putBoolean("keyboardFunctions",next).apply();
+        render();
+    }
     private void switchKeyboard(){
         if(!opened||switching)return;
         if(!computer&&!prepareShortcut())return;
@@ -138,6 +147,7 @@ final class RemoteKeyboard extends LinearLayout {
     private void finishSwitch(){
         if(!switching)return;switching=false;
         if(computer!=targetComputer){computer=targetComputer;render();}
+        if(deviceOptions!=null)deviceOptions.edit().putBoolean("computerKeyboard",computer).apply();
         if(computer)notifyImePolicy(false);
         changed.run();
     }

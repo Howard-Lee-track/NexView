@@ -34,7 +34,7 @@ final class PrivacyPolicyDocument {
             boolean heading=paragraph.startsWith("#"),date=paragraph.startsWith("更新日期：")||paragraph.startsWith("Updated:");
             String value=heading?paragraph.replaceFirst("^#+\\s*",""):paragraph.replace("**","");
             TextView label=ui.text(value,date?12:16,heading);label.setTextIsSelectable(true);label.setLineSpacing(ui.dp(4),1);
-            if(date)label.setTextColor(SECONDARY);
+            if(date)label.setTextColor(ui.secondary);
             LinearLayout.LayoutParams spacing=new LinearLayout.LayoutParams(-1,-2);spacing.bottomMargin=ui.dp(14);content.addView(label,spacing);
         }
         return scroll;

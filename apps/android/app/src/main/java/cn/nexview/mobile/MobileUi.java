@@ -18,7 +18,7 @@ final class MobileUi {
     static final int SETTINGS_CARD_RADIUS=16, SEGMENT_HEIGHT=34, SEGMENT_INSET=3;
     final Context context;
     final boolean light;
-    final int surface, line, ink, inset, muted, secondary, accent, soft, border, canvas;
+    final int surface, line, ink, inset, muted, secondary, accent, soft, border, canvas, danger;
     MobileUi(Context context) { this(context, false); }
     MobileUi(Context context, boolean light) {
         this.context=context;
@@ -33,6 +33,7 @@ final class MobileUi {
         soft=light?0xFFDDF6F1:ACCENT_SOFT;
         border=light?0xFF9EDDD1:ACCENT_BORDER;
         canvas=light?0xFFF3F6F9:BACKGROUND;
+        danger=light?0xFFB42318:RED;
     }
     int dp(float value) { return Math.round(value*context.getResources().getDisplayMetrics().density); }
     GradientDrawable background(int color,int radius) {
@@ -87,7 +88,7 @@ final class MobileUi {
     }
     Icon icon(String name,int color) { return new Icon(context,name,color); }
     void gap(LinearLayout parent,int height){parent.addView(new View(context),new LinearLayout.LayoutParams(1,dp(height)));}
-    void divider(LinearLayout parent){View line=new View(context);line.setBackgroundColor(LINE);parent.addView(line,new LinearLayout.LayoutParams(-1,dp(.5f)));}
+    void divider(LinearLayout parent){View line=new View(context);line.setBackgroundColor(this.line);parent.addView(line,new LinearLayout.LayoutParams(-1,dp(.5f)));}
     LinearLayout.LayoutParams size(int width,int height){return new LinearLayout.LayoutParams(width<0?width:dp(width),height<0?height:dp(height));}
     /** The iOS connection panel uses black at 5.5%, blur 14, y 5, rather than elevation. */
     private static final class CardShadow extends Drawable {

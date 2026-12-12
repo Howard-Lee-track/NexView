@@ -659,7 +659,10 @@ InputOutcome GuiRuntime::ApplyRemoteInput(const std::string& remote_id,
   const int display = selected_display_.load();
   if (remote_action.type == ControlType::touch_frame)
     return devices_.ApplyTouch(remote_id, remote_action, display);
-  if (is_server_mode_ && remote_action.type == ControlType::mouse) {
+  // Only predictive controllers need the 300 ms local-echo suppression.
+  // Opted-in clients use the existing rate-limited host cursor sampler.
+  if (is_server_mode_ && remote_action.type == ControlType::mouse &&
+      !remote_action.cursor_feedback) {
     std::lock_guard lock(remote_pointer_input_mutex_);
     const auto now = std::chrono::steady_clock::now();
     auto [position, first] = last_remote_pointer_input_time_.try_emplace(remote_id, now);

@@ -26,7 +26,7 @@ final class VirtualMouseBar extends LinearLayout {
     VirtualMouseBar(MobileUi ui, RemoteMouseInput input) {
         super(ui.context); this.ui = ui; this.input = input;
         setOrientation(VERTICAL);
-        GradientDrawable shell = ui.background(0x900E141C, 22);
+        GradientDrawable shell = ui.background(0xD90E141C, 22);
         shell.setStroke(ui.dp(1f), 0x70FFFFFF);
         setBackground(shell);
         setMotionEventSplittingEnabled(true);

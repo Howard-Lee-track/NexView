@@ -29,7 +29,7 @@ final class HomeLayout extends ScrollView {
     @Override protected void onMeasure(int widthSpec,int heightSpec){
         panels.setOrientation(LinearLayout.VERTICAL);
         boolean wide = MeasureSpec.getSize(widthSpec) >= ui.dp(740);
-        int margin = ui.dp(wide ? 36 : 16);
+        int margin = ui.dp(wide ? 48 : 18);
         panels.setPadding(margin,ui.dp(14),margin,ui.dp(6));
         int minimum = ui.dp(wide ? 440 : 510);
         if (panels.getChildCount() > 3 && panels.getChildAt(3).getVisibility() == VISIBLE) {
