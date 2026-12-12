@@ -2323,6 +2323,9 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
 #endif
   });
   BindTrustedDeviceCallbacks(gallery_window);
+  main->on_save_switch([this, main](ui::SettingSwitch key, bool enabled) {
+    return SaveSwitch(main->get_gallery_mode(), key, enabled);
+  });
   main->on_save_settings([this, main] {
     return SaveSettingsFromUi(main->get_gallery_mode());
   });
@@ -2333,8 +2336,19 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
   main->on_refresh_autostart_status([] { RefreshHarmonyAutostartStatus(); });
 #endif
   main->on_save_self_hosted_settings([this, main] {
-    // Stage the endpoint until the surrounding settings dialog is confirmed.
-    return ValidateSelfHostedSettingsFromUi(main->get_gallery_mode());
+    if (HasActiveSession() || !ValidateSelfHostedSettingsFromUi(main->get_gallery_mode()))
+      return false;
+    const auto previous = GetSignalServerSettings(*config_center_);
+    if (config_center_->SetServerEndpoint(std::string(main->get_server_host()),
+                                          *ParsePort(main->get_server_port())) != 0) {
+      main->set_self_host_settings_error(UiText(
+          localization::self_hosted_save_failed[localization_language_index_]));
+      return false;
+    }
+    ApplySettingsFromConfig(previous != GetSignalServerSettings(*config_center_));
+    if (!PublishSharedIdentity(true))
+      main->set_settings_save_error(UiText("已在本机保存，后台服务同步失败。"));
+    return true;
   });
   main->on_cancel_self_hosted_settings([this, main] {
     main->set_self_host_settings_error("");
@@ -5427,6 +5441,111 @@ bool GuiApplication::ValidateSelfHostedSettingsFromUi(bool gallery_window) {
   return true;
 }
 
+// Called only for a user action. Never commit another field's draft here, and
+// keep both windows on the same persisted switch state (including after Cancel).
+bool GuiApplication::SaveSwitch(bool gallery_window, ui::SettingSwitch key, bool enabled) {
+  using Key = ui::SettingSwitch;
+  auto& main = ui_->Window(gallery_window);
+  auto& config = *config_center_;
+  main->set_settings_save_error("");
+  const auto failed = [&] {
+    main->set_settings_save_error(UiText(localization::Literal(
+        "保存失败，请重试", localization_language_index_)));
+    return !enabled;
+  };
+  if (HasActiveSession() && (key == Key::SelfHost || key == Key::ForceRelay ||
+      key == Key::Autostart || key == Key::Daemon))
+    return failed();
+
+  const auto previous_server = GetSignalServerSettings(config);
+  int rc = -1;
+  switch (key) {
+    case Key::SelfHost:
+      // Only use a previously confirmed endpoint. A half-typed server must
+      // not become active as a side effect of a switch in a different tab.
+      if (enabled && (config.GetSignalServerHost().empty() ||
+                      config.GetSignalServerPort() < 1)) {
+        main->set_self_host_settings_open(true);
+        main->set_self_host_settings_error(UiText(
+            localization::self_hosted_address_invalid[localization_language_index_]));
+        return false;
+      }
+      rc = config.SetSelfHosted(enabled);
+      break;
+    case Key::IpDirect: rc = config.SetIpDirectEnabled(enabled); break;
+    case Key::ListenAll:
+      if (!config.IsIpDirectEnabled() || !LanAvailable()) return failed();
+      try {
+        lan_->SetListenAll(enabled);
+        rc = lan_->identity().listen_all() == enabled ? 0 : -1;
+      } catch (const std::exception& error) {
+        main->set_settings_save_error(
+            main->global<ui::LanStrings>().invoke_error_message(UiText(error.what())));
+        return !enabled;
+      }
+      break;
+    case Key::ForceRelay: rc = config.SetForceRelay(enabled); break;
+    case Key::Privacy: rc = config.SetPrivacyScreen(enabled); break;
+    case Key::BlackScreen: rc = config.SetPrivacyBlackScreen(enabled); break;
+    case Key::LocalUnlock: rc = config.SetPrivacyLocalUnlock(enabled); break;
+    case Key::Lock: rc = config.SetLockOnDisconnect(enabled); break;
+    case Key::RateControl: rc = config.SetDesktopRealtimeRateControl(enabled); break;
+    case Key::Pause: rc = config.SetPauseVideoWhenMinimized(enabled); break;
+    case Key::VirtualDisplay:
+#ifdef __APPLE__
+      rc = config.SetAutoVirtualDisplay(enabled);
+#endif
+      break;
+    case Key::Previews: rc = config.SetSaveRemotePreviews(enabled); break;
+    case Key::Autostart:
+#if !defined(__OHOS__)
+#ifdef _WIN32
+      if (enabled && !PrepareSharedGuiIdentity(false)) return failed();
+#endif
+      rc = config.SetAutostart(enabled);
+#endif
+      break;
+    case Key::Daemon: rc = config.SetDaemon(enabled); break;
+  }
+  if (rc != 0) {
+    failed();
+    if (key == Key::Autostart) return config.IsEnableAutostart();
+    if (key == Key::Daemon) return config.IsEnableDaemon();
+    return !enabled;
+  }
+
+  if (key == Key::Previews) reload_recent_connections_ = true;
+  if (key != Key::ListenAll) {
+    ApplySettingsFromConfig(previous_server != GetSignalServerSettings(config));
+    if (!PublishSharedIdentity(true))
+      main->set_settings_save_error(UiText("已在本机保存，后台服务同步失败。"));
+  }
+  // ApplySettingsFromConfig deliberately preserves open editors. Update only
+  // the matching switch there, leaving host, folder and codec drafts alone.
+  for (const auto& window : {ui_->main, ui_->wall}) {
+    switch (key) {
+      case Key::IpDirect: window->set_ip_direct_enabled_draft(enabled); break;
+      case Key::ListenAll:
+        window->set_lan_listen_all(enabled);
+        window->set_lan_listen_all_draft(enabled);
+        break;
+      case Key::SelfHost: window->set_self_hosted_enabled(enabled); break;
+      case Key::ForceRelay: window->set_force_relay_enabled(enabled); break;
+      case Key::Privacy: window->set_privacy_on_connect_enabled(enabled); break;
+      case Key::BlackScreen: window->set_privacy_black_screen(enabled); break;
+      case Key::LocalUnlock: window->set_privacy_local_unlock_allowed(enabled); break;
+      case Key::Lock: window->set_lock_on_disconnect_enabled(enabled); break;
+      case Key::RateControl: window->set_desktop_realtime_rate_control(enabled); break;
+      case Key::Pause: window->set_pause_video_when_minimized(enabled); break;
+      case Key::VirtualDisplay: window->set_auto_virtual_display(enabled); break;
+      case Key::Previews: window->set_save_remote_previews(enabled); break;
+      case Key::Autostart: window->set_autostart_enabled(enabled); break;
+      case Key::Daemon: window->set_daemon_enabled(enabled); break;
+    }
+  }
+  return enabled;
+}
+
 bool GuiApplication::SaveSettingsFromUi(bool gallery_window) {
 #if _WIN32
   if (ui_->Window(gallery_window)->get_receive_folder_pending()) return false;
@@ -5434,8 +5553,6 @@ bool GuiApplication::SaveSettingsFromUi(bool gallery_window) {
   const auto previous_server = GetSignalServerSettings(*config_center_);
   const bool saved = PersistSettingsFromUi(gallery_window);
   const bool server_changed = previous_server != GetSignalServerSettings(*config_center_);
-  // Individual settings are committed separately. Even if a later setter
-  // fails, the saved endpoint and preview preference already apply.
   if (saved || server_changed) ApplySettingsFromConfig(server_changed);
   else settings_.ApplyPreviewPreference();
   if (saved) {
@@ -5452,18 +5569,8 @@ bool GuiApplication::PersistSettingsFromUi(bool gallery_window) {
   if (managed_host_frontend_)
     local_host_status_.config_dirty = local_host_status_.identity_dirty = true;
 #endif
-  const bool previous_ip_enabled = config_center_->IsIpDirectEnabled();
-  const auto previous_connection_mode = config_center_->GetConnectionMode();
   auto& main = ui_->Window(gallery_window);
   main->set_settings_save_error("");
-  const bool has_endpoint = main->get_self_hosted_enabled() ||
-      !std::string(main->get_server_host()).empty() ||
-      !std::string(main->get_server_port()).empty();
-  if (has_endpoint && !ValidateSelfHostedSettingsFromUi(gallery_window)) {
-    main->set_settings_tab(0);
-    main->set_self_host_settings_open(true);
-    return false;
-  }
   const auto wall_settings = gallery::StreamSettings::FromIndices(
       main->get_gallery_resolution_draft(), main->get_gallery_frame_rate_draft(),
       main->get_gallery_bandwidth_draft());
@@ -5484,103 +5591,10 @@ bool GuiApplication::PersistSettingsFromUi(bool gallery_window) {
     main->set_settings_tab(1);
     return false;
   }
-  if ((has_endpoint && config_center_->SetServerEndpoint(
-          std::string(main->get_server_host()), *ParsePort(main->get_server_port())) != 0) ||
-      config_center_->SetSelfHosted(main->get_self_hosted_enabled()) != 0) {
-    if (wall_changed && !previous_wall.Save(shared_wall_path))
-      LOG_ERROR("Failed to restore DeskHub settings after common save failure");
-    main->set_self_host_settings_error(UiText(
-        localization::self_hosted_save_failed[localization_language_index_]));
-    main->set_settings_tab(0);
-    main->set_self_host_settings_open(true);
-    return false;
-  }
-  if (config_center_->SetIpDirectEnabled(main->get_ip_direct_enabled_draft()) != 0) {
-    if (wall_changed && !previous_wall.Save(shared_wall_path))
-      LOG_ERROR("Failed to restore DeskHub settings after IP direct save failure");
-    main->set_settings_save_error(UiText(
-        localization::Literal("无法保存 IP 连接设置，请重试。", localization_language_index_)));
-    return false;
-  }
-#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
-  if (config_center_->SetLockOnDisconnect(main->get_lock_on_disconnect_enabled()) != 0) {
-    if (wall_changed && !previous_wall.Save(shared_wall_path))
-      LOG_ERROR("Failed to restore DeskHub settings after lock preference save failure");
-    main->set_settings_save_error(UiText(
-        localization::Literal("无法保存断开后锁屏设置，请重试。", localization_language_index_)));
-    return false;
-  }
-#endif
-  if (config_center_->SetPrivacyLocalUnlock(main->get_privacy_local_unlock_allowed()) != 0) {
-    if (wall_changed) previous_wall.Save(shared_wall_path);
-    main->set_settings_save_error(UiText(
-        localization::Literal("无法保存隐私屏解锁设置，请重试。", localization_language_index_)));
-    return false;
-  }
-#ifdef __APPLE__
-  if (config_center_->SetAutoVirtualDisplay(main->get_auto_virtual_display()) != 0) {
-    if (wall_changed) previous_wall.Save(shared_wall_path);
-    main->set_settings_save_error(UiText(
-        localization::Literal("保存失败，请重试", localization_language_index_)));
-    return false;
-  }
-#endif
-  if (main->get_privacy_black_screen_available() &&
-      config_center_->SetPrivacyBlackScreen(main->get_privacy_black_screen()) != 0) {
-    if (wall_changed) previous_wall.Save(shared_wall_path);
-    main->set_settings_save_error(UiText(
-        localization::Literal("保存失败，请重试", localization_language_index_)));
-    return false;
-  }
-  if (config_center_->SetDesktopRealtimeRateControl(main->get_desktop_realtime_rate_control()) != 0) {
-    if (wall_changed) previous_wall.Save(shared_wall_path);
-    main->set_settings_save_error(UiText(localization::Literal(
-        "保存失败，请重试", localization_language_index_)));
-    return false;
-  }
-  if (config_center_->SetPauseVideoWhenMinimized(main->get_pause_video_when_minimized()) != 0) {
-    if (wall_changed && !previous_wall.Save(shared_wall_path))
-      LOG_ERROR("Failed to restore DeskHub settings after video pause preference save failure");
-    main->set_settings_save_error(UiText(
-        localization::Literal("保存失败，请重试", localization_language_index_)));
-    return false;
-  }
-  try {
-    const bool listen_all = main->get_lan_listen_all_draft();
-    if (LanAvailable() && main->get_ip_direct_enabled_draft()) {
-      lan_->SetListenAll(listen_all);
-    } else if (lan_) {
-      // Persist the preference without rebinding a disabled/stopping listener.
-      if (listen_all != lan_->identity().listen_all())
-        lan_->identity().SaveListenerMode(listen_all, {});
-    } else if (listen_all != main->get_lan_listen_all()) {
-      // Do not open/create an inactive identity when this preference is unchanged.
-      lan::Identity identity(path_manager_->GetConfigPath() / "lan");
-      identity.Load();
-      if (listen_all != identity.listen_all())
-        identity.SaveListenerMode(listen_all, {});
-    }
-  } catch (const std::exception& error) {
-    if (config_center_->SetIpDirectEnabled(previous_ip_enabled) != 0 ||
-        config_center_->SetConnectionMode(previous_connection_mode) != 0)
-      LOG_ERROR("Failed to restore IP availability after listener settings failure");
-    if (wall_changed && !previous_wall.Save(shared_wall_path))
-      LOG_ERROR("Failed to restore DeskHub settings after listener settings failure");
-    main->set_settings_tab(0);
-    main->set_settings_save_error(
-        main->global<ui::LanStrings>().invoke_error_message(UiText(error.what())));
-    return false;
-  }
   language_button_value_ =
       std::clamp(main->get_language_index(), 0, localization::kSystemLanguage);
   video_encode_format_button_value_ = std::clamp(
       main->get_codec_index(), 0, static_cast<int>(ConfigCenter::VIDEO_ENCODE_FORMAT::AV1));
-  enable_self_hosted_ = main->get_self_hosted_enabled();
-#if !defined(__OHOS__)
-  enable_autostart_ = main->get_autostart_enabled();
-#endif
-  enable_daemon_ = main->get_daemon_enabled();
-
   localization_language_ =
       static_cast<ConfigCenter::LANGUAGE>(language_button_value_);
   localization_language_index_ = localization::detail::ClampLanguageIndex(language_button_value_);
@@ -5593,44 +5607,6 @@ bool GuiApplication::PersistSettingsFromUi(bool gallery_window) {
         localization::Literal("保存失败，请重试", localization_language_index_)));
     return false;
   }
-  config_center_->SetForceRelay(main->get_force_relay_enabled());
-  main->set_force_relay_enabled(config_center_->IsForceRelay());
-#if !defined(__OHOS__)
-  bool identity_ready = true;
-#ifdef _WIN32
-  identity_ready = !enable_autostart_ || PrepareSharedGuiIdentity(false);
-#endif
-  if (!identity_ready || config_center_->SetAutostart(enable_autostart_) != 0) {
-    enable_autostart_ = config_center_->IsEnableAutostart();
-    main->set_autostart_enabled(enable_autostart_);
-    main->set_settings_save_error(UiText(
-#ifdef _WIN32
-        localization::Literal("无法配置无人值守服务，请检查管理员权限和安装文件。", localization_language_index_)));
-#else
-        localization::Literal("保存失败，请重试", localization_language_index_)));
-#endif
-    return false;
-  }
-#endif
-  if (config_center_->SetDaemon(enable_daemon_) != 0) {
-    enable_daemon_ = config_center_->IsEnableDaemon();
-    main->set_daemon_enabled(enable_daemon_);
-    main->set_settings_save_error(UiText(
-        localization::Literal("保存失败，请重试", localization_language_index_)));
-    return false;
-  }
-  if (config_center_->SetSaveRemotePreviews(main->get_save_remote_previews()) != 0) {
-    LOG_ERROR("Failed to save remote preview preference");
-  }
-  reload_recent_connections_ = true;
-#if defined(_WIN32) || defined(__APPLE__) || (defined(__linux__) && !defined(__OHOS__))
-  if (config_center_->SetPrivacyScreen(main->get_privacy_on_connect_enabled()) !=
-      0) {
-    main->set_privacy_on_connect_enabled(
-        config_center_->IsEnablePrivacyScreen());
-  }
-#endif
-
   const std::string path(main->get_file_save_path());
   std::memset(file_transfer_save_path_buf_, 0,
               sizeof(file_transfer_save_path_buf_));

@@ -1,17 +1,20 @@
 {
   "zh-CN": [
-    "1.0.5 更新桌面与平板界面，分别显示和复制设备 ID 与指纹。",
-    "信任开关即时同步。手工配对的设备首次完成身份验证后，保存公钥供旧版识别。",
-    "若从 1.0.2 及更早版本升级，建议先运行迁移清理脚本以继承或清理旧服务与配置。"
+    "调整工作台状态栏和来访记录间距。点击铃铛即可查看本版本更新日志。",
+    "IP 连接支持分段填写地址和端口，也可粘贴完整地址或输入域名。",
+    "本机配对信息、添加设备与可信设备名单分区显示。点击复制图标可分别复制设备 ID 和指纹。",
+    "设置开关即时保存。放大设置文字，减淡远控期间不可用的控件。"
   ],
   "zh-Hant": [
-    "1.0.5 更新桌面與平板介面，分別顯示和複製裝置 ID 與指紋。",
-    "信任開關即時同步。手動配對的裝置首次完成身分驗證後，儲存公鑰供舊版辨識。",
-    "若從 1.0.2 及更早版本升級，建議先執行遷移清理腳本以繼承或清理舊服務與設定。"
+    "調整工作台狀態列與來訪記錄間距。點擊鈴鐺即可查看本版本更新日誌。",
+    "IP 連線可分段填寫位址與連接埠，也可貼上完整位址或輸入網域名稱。",
+    "本機配對資訊、新增裝置與信任清單分區顯示。可分別複製裝置 ID 和指紋。",
+    "設定開關立即儲存。放大設定文字，淡化遠端控制期間無法使用的控制項。"
   ],
   "en-US": [
-    "Version 1.0.5 refreshes the desktop and tablet interfaces and lets you view and copy device IDs and fingerprints separately.",
-    "The trust switch syncs immediately. After a manually paired device verifies its identity, NexView saves its public key for older versions.",
-    "When upgrading from 1.0.2 or earlier, run the migration cleanup script first to preserve or clean legacy service and profile data."
+    "The status bar and visit history have more space. Select the bell to read these release notes.",
+    "Enter IP addresses in segments, paste an endpoint or type a domain name. The port is optional.",
+    "Local pairing details, the new device form and trusted devices each have a separate area. Copy the ID and fingerprint individually.",
+    "Switches save immediately. Settings use larger type and lighter disabled controls."
   ]
 }

@@ -17,6 +17,7 @@
 #include "runtime/gui_runtime.h"
 
 namespace nexview {
+namespace ui { enum class SettingSwitch; }
 
 class UpdateChecker;
 namespace updater { class Controller; }
@@ -134,6 +135,7 @@ private:
   void UpdateLocalization();
   void ResetSettingsUi(bool gallery_window = false);
   bool ValidateSelfHostedSettingsFromUi(bool gallery_window = false);
+  bool SaveSwitch(bool gallery_window, ui::SettingSwitch key, bool enabled);
   bool SaveSettingsFromUi(bool gallery_window = false);
   bool PersistSettingsFromUi(bool gallery_window);
   void ApplySettingsFromConfig(bool reconnect);

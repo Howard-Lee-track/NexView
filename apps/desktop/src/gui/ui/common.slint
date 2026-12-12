@@ -258,7 +258,9 @@ export component ImageButton inherits Rectangle {
 
 export component CompactComboBox inherits FlatSurface {
     in property <[string]> model;
-    in property <length> maximum-popup-height: root.model.length * 23px + 8px;
+    in property <length> option-height: 23px;
+    in property <length> text-size: root.subtle ? 12px : ImGuiFontStyle.body;
+    in property <length> maximum-popup-height: root.model.length * root.option-height + 8px;
     in-out property <int> current-index: 0;
     in property <bool> enabled: true;
     in property <bool> subtle: false;
@@ -288,7 +290,7 @@ export component CompactComboBox inherits FlatSurface {
 
     width: 73px;
     height: 24px;
-    background: !root.enabled ? ControlStyle.disabled
+    background: !root.enabled ? transparent
         : combo-touch.pressed ? ButtonStyle.pressed
         : combo-popup.is-open || combo-touch.has-hover ? ButtonStyle.hover : ButtonStyle.surface;
     outline-focused: root.enabled && combo-popup.is-open;
@@ -310,7 +312,7 @@ export component CompactComboBox inherits FlatSurface {
         height: parent.height;
         text: root.model[root.current-index];
         color: root.enabled ? Appearance.text : Appearance.subtle;
-        font-size: root.subtle ? 12px : ImGuiFontStyle.body;
+        font-size: root.text-size;
         overflow: elide;
         vertical-alignment: center;
         accessible-role: none;
@@ -356,7 +358,7 @@ export component CompactComboBox inherits FlatSurface {
         x: 0px;
         y: root.height + 4px;
         width: root.width;
-        height: min(root.maximum-popup-height, root.model.length * 23px + 8px);
+        height: min(root.maximum-popup-height, root.model.length * root.option-height + 8px);
         close-policy: close-on-click-outside;
 
         FlatSurface {
@@ -375,11 +377,11 @@ export component CompactComboBox inherits FlatSurface {
                 width: parent.width - 8px;
                 height: max(0px, parent.height - 8px);
                 viewport-width: self.width;
-                viewport-height: root.model.length * 23px;
+                viewport-height: root.model.length * root.option-height;
                 for choice[index] in root.model: Rectangle {
-                    y: index * 23px;
+                    y: index * root.option-height;
                     width: parent.width;
-                    height: 23px;
+                    height: root.option-height;
                     border-radius: UiRadius.control;
                     background: index == root.current-index
                         ? (option-touch.pressed ? ControlStyle.selected-pressed : ControlStyle.selected)
@@ -388,7 +390,7 @@ export component CompactComboBox inherits FlatSurface {
                         x: 6px; width: parent.width - 28px; height: parent.height; text: choice;
                         color: index == root.current-index ? ControlStyle.selected-text : Appearance.text;
                         font-weight: index == root.current-index ? 600 : 400;
-                        font-size: root.subtle ? 12px : ImGuiFontStyle.body; overflow: elide; vertical-alignment: center;
+                        font-size: root.text-size; overflow: elide; vertical-alignment: center;
                     }
                     if index == root.current-index: Text {
                         x: parent.width - 20px; width: 14px; height: parent.height;
@@ -468,7 +470,7 @@ export component MiniToggleSwitch inherits Rectangle {
         width: 12px;
         height: 12px;
         border-radius: 6px;
-        background: root.checked ? #07131d : Appearance.supporting-text;
+        background: root.checked ? (Appearance.daylight ? white : #07131d) : Appearance.supporting-text;
     }
     TouchArea {
         enabled: root.enabled;
@@ -582,9 +584,10 @@ export component ToggleSwitch inherits Rectangle {
 
     width: 38px;
     height: 20px;
-    background: !root.enabled ? (root.checked ? #255856 : #1a233d) : root.checked ? Appearance.accent-fill : #23304d;
+    opacity: root.enabled ? 1 : 0.42;
+    background: root.checked ? Appearance.accent-fill : Appearance.disabled-edge;
     border-width: 1px;
-    border-color: !root.enabled ? #23304d : root.checked ? Appearance.accent-fill : #334469;
+    border-color: root.checked ? Appearance.accent-fill : UiSurface.edge;
     border-radius: self.height / 2;
 
     Rectangle {
@@ -593,7 +596,7 @@ export component ToggleSwitch inherits Rectangle {
         width: 14px;
         height: 14px;
         border-radius: 7px;
-        background: root.checked ? #07131d : Appearance.supporting-text;
+        background: root.checked ? (Appearance.daylight ? white : #07131d) : Appearance.supporting-text;
         animate x { duration: 100ms; easing: ease-in-out; }
     }
 
